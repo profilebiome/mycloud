@@ -1,306 +1,1136 @@
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Instalar MyCloud</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta
+      name="description"
+      content="MyCloud: panel de archivos autoalojado con usuarios, roles, enlaces compartidos y publicación con Cloudflare. Un comando para instalarlo. Sin dependencias."
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:title" content="Instalar MyCloud" />
+    <meta property="og:description" content="Descarga MyCloud o instálalo con un comando. Panel de archivos autoalojado." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1119'/%3E%3Cpath d='M9 22a4.6 4.6 0 0 1-.6-9.2A6.2 6.2 0 0 1 21 12.4 4.5 4.5 0 0 1 20.5 22H9Z' fill='%234b9fff'/%3E%3C/svg%3E"
+    />
     <style>
+      /* ------------------------------------------------------------------ base */
       :root {
-        --bg: #0a0e13;
-        --panel: #10161e;
-        --panel-soft: #141c26;
-        --line: #1e2836;
-        --line-strong: #2a3646;
-        --ink: #e8eef7;
-        --ink-soft: #b8c6d8;
-        --muted: #7d8ea4;
-        --accent: #3aa8f5;
-        --accent-2: #1f6fb2;
-        --ok: #3ac98a;
-        --radius: 14px;
-        --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        --bg: #07090d;
+        --bg-soft: #0a0e14;
+        --panel: #0d1219;
+        --panel-2: #111823;
+        --line: rgba(255, 255, 255, 0.075);
+        --line-strong: rgba(255, 255, 255, 0.14);
+        --ink: #eef3fa;
+        --ink-soft: #a9b6c8;
+        --muted: #6f7d92;
+        --accent: #4b9fff;
+        --accent-2: #37e0c0;
+        --ok: #45cf8f;
+        --warn: #e8b45c;
+        --radius: 16px;
+        --radius-sm: 10px;
+        --max: 1140px;
+        --sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, "Consolas", monospace;
       }
       * {
         box-sizing: border-box;
       }
+      html {
+        scroll-behavior: smooth;
+      }
       body {
         margin: 0;
-        min-height: 100vh;
-        color: var(--ink);
-        font-family: var(--font);
         background:
-          radial-gradient(1100px 560px at 10% -10%, #12202e 0%, transparent 60%),
-          radial-gradient(900px 480px at 100% 0%, #101d2b 0%, transparent 55%),
+          radial-gradient(700px 380px at 16% -12%, rgba(75, 159, 255, 0.17), transparent 70%),
+          radial-gradient(640px 340px at 88% -8%, rgba(55, 224, 192, 0.09), transparent 70%),
           var(--bg);
+        background-repeat: no-repeat;
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        overflow-x: hidden;
+      }
+      ::selection {
+        background: rgba(75, 159, 255, 0.28);
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      section,
+      #instalar {
+        scroll-margin-top: 84px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 6px;
       }
       .wrap {
-        width: min(1020px, 100%);
-        margin: 0 auto;
-        padding: 40px 22px 70px;
+        width: min(var(--max), 100%);
+        margin-inline: auto;
+        padding-inline: 24px;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .eyebrow::before {
+        content: "";
+        width: 22px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, var(--line-strong));
+      }
+      h2 {
+        margin: 10px 0 12px;
+        font-size: clamp(1.6rem, 2.6vw, 2.15rem);
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        font-weight: 650;
+      }
+      .section-lead {
+        margin: 0;
+        max-width: 58ch;
+        color: var(--ink-soft);
+        font-size: 1rem;
+      }
+
+      /* ---------------------------------------------------------------- header */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        backdrop-filter: blur(14px);
+        background: rgba(7, 9, 13, 0.72);
+        border-bottom: 1px solid var(--line);
+      }
+      .header-inner {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        height: 64px;
       }
       .brand {
         display: flex;
         align-items: center;
-        gap: 14px;
-        margin-bottom: 8px;
+        gap: 10px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
       }
-      .mark {
+      .brand-mark {
         display: grid;
         place-items: center;
-        width: 52px;
-        height: 52px;
-        border-radius: 16px;
-        background: linear-gradient(160deg, #12384f, #0b2438);
-        border: 1px solid #1d4567;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: linear-gradient(160deg, #16263a, #0b1622);
+        border: 1px solid var(--line-strong);
         color: var(--accent);
-        font-size: 26px;
       }
-      h1 {
-        margin: 0;
-        font-size: 2rem;
-        letter-spacing: -0.03em;
+      .brand-mark svg {
+        width: 18px;
+        height: 18px;
       }
-      .lead {
-        margin: 6px 0 28px;
-        color: var(--ink-soft);
-        font-size: 1.02rem;
-        max-width: 60ch;
-        line-height: 1.55;
+      .site-nav {
+        display: flex;
+        gap: 4px;
+        margin-left: auto;
       }
-      h2 {
-        font-size: 1.05rem;
-        margin: 34px 0 12px;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-        gap: 16px;
-      }
-      .card {
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        padding: 20px 22px;
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
-      }
-      .card h3 {
-        margin: 0 0 4px;
-        font-size: 1.02rem;
-      }
-      .card p {
-        margin: 0 0 14px;
-        color: var(--muted);
+      .site-nav a {
+        padding: 7px 11px;
+        border-radius: 8px;
         font-size: 0.88rem;
-        line-height: 1.5;
+        color: var(--ink-soft);
+        transition: color 0.15s ease, background 0.15s ease;
       }
-      .cta {
+      .site-nav a:hover {
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* --------------------------------------------------------------- buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 42px;
+        padding: 0 18px;
+        border-radius: 11px;
+        border: 1px solid var(--line-strong);
+        background: transparent;
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn-primary {
+        background: linear-gradient(180deg, #f2f7ff, #dfe9f7);
+        border-color: #ffffff;
+        color: #08111c;
+        box-shadow: 0 10px 30px rgba(120, 180, 255, 0.18);
+      }
+      .btn-primary:hover {
+        background: #ffffff;
+      }
+      .btn-ghost {
+        color: var(--ink-soft);
+      }
+      .btn-ghost:hover {
+        color: var(--ink);
+      }
+      .btn-sm {
+        height: 34px;
+        padding: 0 12px;
+        font-size: 0.83rem;
+        border-radius: 9px;
+      }
+
+      /* ------------------------------------------------------------------ hero */
+      .hero {
+        position: relative;
+        padding: 84px 0 60px;
+        overflow: hidden;
+      }
+      .hero {
+        padding-top: 64px;
+      }
+      .hero-grid {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+        gap: 56px;
+        align-items: center;
+      }
+      .badge {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        height: 40px;
-        padding: 0 16px;
-        border-radius: 10px;
-        background: var(--accent);
-        color: #06111c;
-        font-weight: 700;
-        font-size: 0.9rem;
-        text-decoration: none;
-        box-shadow: 0 8px 22px rgba(58, 168, 245, 0.22);
-      }
-      .cta.secondary {
-        background: transparent;
+        padding: 5px 11px 5px 8px;
+        border-radius: 999px;
         border: 1px solid var(--line-strong);
-        color: var(--ink-soft);
-        box-shadow: none;
-        font-weight: 600;
-      }
-      .meta {
-        display: block;
-        margin-top: 10px;
-        color: var(--muted);
+        background: rgba(255, 255, 255, 0.03);
         font-size: 0.76rem;
-      }
-      ol {
-        margin: 0;
-        padding-left: 20px;
         color: var(--ink-soft);
-        font-size: 0.9rem;
-        line-height: 1.7;
+        margin-bottom: 20px;
       }
-      code {
-        padding: 1px 6px;
-        border-radius: 6px;
-        background: var(--panel-soft);
-        border: 1px solid var(--line);
-        font-family: "Cascadia Code", "Consolas", monospace;
-        font-size: 0.82em;
-        color: var(--ink);
+      .badge .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 4px rgba(69, 207, 143, 0.14);
       }
-      .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 12px;
-      }
-      .note {
-        margin-top: 26px;
-        padding: 14px 16px;
-        border: 1px dashed var(--line-strong);
-        border-radius: var(--radius);
-        color: var(--muted);
-        font-size: 0.86rem;
-        line-height: 1.6;
-      }
-      .note b {
-        color: var(--ink-soft);
-      }
-      footer {
-        margin-top: 34px;
-        padding-top: 18px;
-        border-top: 1px solid var(--line);
-        color: var(--muted);
-        font-size: 0.82rem;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 14px;
-        justify-content: space-between;
-      }
-      footer a {
-        color: var(--ink-soft);
-        text-decoration: none;
-      }
-      footer a:hover {
-        color: var(--accent);
-      }
-      .ok {
-        color: var(--ok);
-      }
-      .cmd-block {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-top: 10px;
-      }
-      .cmd-block pre {
-        flex: 1;
-        min-width: 240px;
-        margin: 0;
-        padding: 12px 14px;
-        overflow-x: auto;
-        border: 1px solid var(--line-strong);
-        border-radius: 10px;
-        background: #0b1119;
-        color: #d7e6f7;
-        font-family: 'Cascadia Code', 'Consolas', monospace;
-        font-size: 0.8rem;
-        line-height: 1.5;
-      }
-      .copy {
-        flex: none;
-        padding: 0 16px;
-        border-radius: 10px;
-        border: 1px solid var(--line-strong);
-        background: var(--accent);
-        color: #06111c;
-        font-family: inherit;
-        font-size: 0.84rem;
+      h1 {
+        margin: 0 0 18px;
+        font-size: clamp(2.5rem, 5.4vw, 4rem);
+        line-height: 1.03;
+        letter-spacing: -0.038em;
         font-weight: 700;
+      }
+      h1 em {
+        font-style: normal;
+        background: linear-gradient(92deg, #7fc4ff 0%, #4b9fff 45%, #37e0c0 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .hero-lead {
+        margin: 0 0 28px;
+        max-width: 46ch;
+        font-size: 1.06rem;
+        color: var(--ink-soft);
+      }
+      .install {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), transparent), var(--panel);
+        padding: 6px;
+        max-width: 520px;
+      }
+      .install-tabs {
+        display: flex;
+        gap: 4px;
+        padding: 4px 4px 8px;
+      }
+      .install-tab {
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
         cursor: pointer;
       }
-      .copy.done {
-        background: var(--ok);
+      .install-tab[aria-selected="true"] {
+        background: rgba(255, 255, 255, 0.07);
+        color: var(--ink);
+      }
+      .install-line {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        padding: 0 4px 4px;
+      }
+      .install-code {
+        flex: 1;
+        min-width: 0;
+        display: block;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: #06090d;
+        font-family: var(--mono);
+        font-size: 0.74rem;
+        letter-spacing: -0.01em;
+        color: #cfe0f5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.45;
+      }
+      .install-code .prompt {
+        margin-right: 8px;
+        color: var(--accent-2);
+        user-select: none;
+      }
+      .copy-btn {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 1px solid var(--line-strong);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+      .copy-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .copy-btn.done {
+        background: rgba(69, 207, 143, 0.16);
+        border-color: rgba(69, 207, 143, 0.45);
+        color: var(--ok);
+      }
+      .hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        margin-top: 16px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .hero-meta span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .hero-meta svg {
+        width: 14px;
+        height: 14px;
+        color: var(--ok);
+      }
+
+      /* ----------------------------------------------------------- app mockup */
+      .shot {
+        position: relative;
+        border-radius: 18px;
+        border: 1px solid var(--line-strong);
+        background: linear-gradient(180deg, #0e1621, #0a0f16);
+        box-shadow:
+          0 40px 90px -30px rgba(0, 0, 0, 0.9),
+          0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+        overflow: hidden;
+      }
+      .shot::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(200deg, rgba(75, 159, 255, 0.08), transparent 40%);
+        pointer-events: none;
+      }
+      .shot-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .shot-bar i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #2a3543;
+      }
+      .shot-bar b {
+        margin-left: 8px;
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--muted);
+        font-family: var(--mono);
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 148px minmax(0, 1fr);
+        min-height: 252px;
+        font-size: 0.76rem;
+      }
+      .app-side {
+        border-right: 1px solid var(--line);
+        padding: 12px 10px;
+        background: rgba(0, 0, 0, 0.18);
+      }
+      .app-brand {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 700;
+        font-size: 0.82rem;
+        margin-bottom: 14px;
+      }
+      .app-brand span {
+        display: grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: #12304a;
+        color: var(--accent);
+        font-size: 11px;
+      }
+      .app-nav {
+        display: grid;
+        gap: 1px;
+        margin-bottom: 14px;
+      }
+      .app-nav div {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 8px;
+        border-radius: 7px;
+        color: var(--ink-soft);
+      }
+      .app-nav div.on {
+        background: rgba(75, 159, 255, 0.12);
+        color: #d6e8ff;
+        box-shadow: inset 0 0 0 1px rgba(75, 159, 255, 0.2);
+      }
+      .app-nav i {
+        width: 12px;
+        height: 12px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .app-sec {
+        font-size: 0.58rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #4d5b6e;
+        padding: 0 8px 6px;
+        font-weight: 700;
+      }
+      .app-drive {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 8px;
+        border-radius: 7px;
+        color: var(--ink-soft);
+      }
+      .app-drive b {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .app-drive span {
+        margin-left: auto;
+        font-size: 0.6rem;
+        padding: 1px 5px;
+        border-radius: 4px;
+        border: 1px solid rgba(55, 224, 192, 0.3);
+        color: var(--accent-2);
+      }
+      .app-main {
+        padding: 14px 16px;
+        min-width: 0;
+      }
+      .app-crumbs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 0.7rem;
+        margin-bottom: 12px;
+      }
+      .app-crumbs b {
+        color: var(--ink);
+      }
+      .app-title {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .app-title strong {
+        font-size: 0.92rem;
+        letter-spacing: -0.01em;
+      }
+      .app-title span {
+        font-size: 0.66rem;
+        color: var(--muted);
+      }
+      .app-table {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .app-row {
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr) 62px;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      .app-row:last-child {
+        border-bottom: 0;
+      }
+      .app-row .ic {
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        background: rgba(75, 159, 255, 0.14);
+        border: 1px solid rgba(75, 159, 255, 0.22);
+      }
+      .app-row .ic.folder {
+        background: rgba(232, 180, 92, 0.14);
+        border-color: rgba(232, 180, 92, 0.26);
+      }
+      .app-row .nm {
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .app-row .sz {
+        color: var(--muted);
+        text-align: right;
+        font-size: 0.66rem;
+      }
+      .app-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 0.62rem;
+        color: var(--muted);
+      }
+      .app-pill {
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .app-pill.ok {
+        color: var(--ok);
+        border-color: rgba(69, 207, 143, 0.3);
+        background: rgba(69, 207, 143, 0.08);
+      }
+
+      /* -------------------------------------------------------------- sections */
+      section {
+        padding: 64px 0;
+        border-top: 1px solid var(--line);
+      }
+      .section-head {
+        margin-bottom: 34px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .card {
+        position: relative;
+        padding: 20px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.026), transparent 60%), var(--panel);
+        transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+      }
+      .card:hover {
+        border-color: var(--line-strong);
+        transform: translateY(-2px);
+      }
+      .card .ico {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        border: 1px solid rgba(75, 159, 255, 0.22);
+        background: linear-gradient(180deg, rgba(75, 159, 255, 0.16), rgba(75, 159, 255, 0.05));
+        color: #7fc4ff;
+        margin-bottom: 14px;
+      }
+      .card .ico svg {
+        width: 18px;
+        height: 18px;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 0.98rem;
+        letter-spacing: -0.01em;
+        font-weight: 650;
+      }
+      .card p {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--ink-soft);
+      }
+      a.card {
+        display: block;
+      }
+      .card code {
+        font-family: var(--mono);
+        font-size: 0.86em;
+        color: #d7e6f7;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+
+      /* ---------------------------------------------------------------- steps */
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        counter-reset: step;
+      }
+      .step {
+        padding: 22px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--bg-soft);
+      }
+      .step::before {
+        counter-increment: step;
+        content: counter(step, decimal-leading-zero);
+        display: block;
+        font-family: var(--mono);
+        font-size: 0.76rem;
+        color: var(--accent);
+        margin-bottom: 12px;
+      }
+      .step h3 {
+        margin: 0 0 6px;
+        font-size: 0.98rem;
+        font-weight: 650;
+      }
+      .step p {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--ink-soft);
+      }
+      .step code {
+        font-family: var(--mono);
+        font-size: 0.82em;
+        color: #d7e6f7;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+
+      /* ------------------------------------------------------------- security */
+      .security {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+        gap: 40px;
+        align-items: start;
+      }
+      .checks {
+        display: grid;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .checks li {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line);
+        background: var(--panel);
+        font-size: 0.88rem;
+        color: var(--ink-soft);
+      }
+      .checks svg {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+        color: var(--ok);
+      }
+      .checks b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .tree {
+        margin: 18px 0 0;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        background: #06090d;
+        color: var(--ink-soft);
+        font-family: var(--mono);
+        font-size: 0.76rem;
+        line-height: 1.7;
+        overflow-x: auto;
+      }
+
+      /* ------------------------------------------------------------------ faq */
+      .faq {
+        display: grid;
+        gap: 8px;
+        max-width: 820px;
+      }
+      details {
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        background: var(--panel);
+        padding: 0 16px;
+      }
+      details[open] {
+        border-color: var(--line-strong);
+      }
+      summary {
+        cursor: pointer;
+        list-style: none;
+        padding: 14px 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: "+";
+        color: var(--muted);
+        font-size: 1rem;
+        transition: transform 0.15s ease;
+      }
+      details[open] summary::after {
+        content: "−";
+      }
+      details p {
+        margin: 0 0 14px;
+        font-size: 0.875rem;
+        color: var(--ink-soft);
+      }
+      details code {
+        font-family: var(--mono);
+        font-size: 0.84em;
+        color: #d7e6f7;
+      }
+
+      /* --------------------------------------------------------------- footer */
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 34px 0 46px;
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px 28px;
+      }
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin-left: auto;
+      }
+      .footer-links a:hover {
+        color: var(--ink);
+      }
+
+      /* ------------------------------------------------------------ responsive */
+      @media (max-width: 960px) {
+        .hero-grid,
+        .security {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 34px;
+        }
+        .hero {
+          padding-top: 56px;
+        }
+        .app {
+          grid-template-columns: 128px minmax(0, 1fr);
+        }
+        .grid-3,
+        .steps {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .site-nav {
+          display: none;
+        }
+      }
+      @media (max-width: 620px) {
+        .wrap {
+          padding-inline: 18px;
+        }
+        .hero {
+          padding: 40px 0 44px;
+        }
+        h1 {
+          font-size: 2.2rem;
+        }
+        .hero-lead {
+          font-size: 1rem;
+        }
+        .install-line {
+          flex-wrap: wrap;
+        }
+        .copy-btn {
+          width: 100%;
+          height: 38px;
+          justify-content: center;
+        }
+        .grid-3,
+        .steps {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        section {
+          padding: 46px 0;
+        }
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .app-side {
+          display: none;
+        }
+        .app-row {
+          grid-template-columns: 16px minmax(0, 1fr) 54px;
+        }
+        .header-actions .btn {
+          height: 34px;
+          padding: 0 12px;
+          font-size: 0.82rem;
+        }
+        .header-inner {
+          gap: 10px;
+        }
+        .brand {
+          font-size: 0.98rem;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
       }
     </style>
   </head>
   <body>
-    <main class="wrap">
-      <div class="brand">
-        <span class="mark">☁</span>
-        <h1>MyCloud</h1>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="#top" aria-label="MyCloud">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6.6 18.4a4.2 4.2 0 0 1-.5-8.4 5.7 5.7 0 0 1 10.9-1 4.1 4.1 0 0 1-.4 9.4H6.6Z" fill="currentColor" /></svg>
+          </span>
+          MyCloud
+        </a>
+        <nav class="site-nav" aria-label="Secciones">
+          <a href="#instalar">Instalar</a>
+          <a href="#funciones">Funciones</a>
+          <a href="#otras">Descargar</a>
+          <a href="#seguridad">Seguridad</a>
+          <a href="#preguntas">Preguntas</a>
+        </nav>
+        <div class="header-actions">
+          <a class="btn btn-ghost btn-sm" href="https://github.com/profilebiome/mycloud">GitHub</a>
+          <a class="btn btn-primary btn-sm" href="/">Abrir panel</a>
+        </div>
       </div>
-      <p class="lead">
-        Tu propio panel de archivos, en tu ordenador. Descárgalo aquí mismo y ejecútalo en Windows,
-        Linux o macOS: sin dependencias, sin cuentas y sin subir nada a la nube.
-      </p>
+    </header>
 
-      <h2>1 · Instala copiando un comando</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Windows (PowerShell)</h3>
-          <p>Abre PowerShell, pega el comando y pulsa Enter. Si falta Node.js, el instalador lo intenta poner con winget.</p>
-          <div class="cmd-block">
-            <pre><code>irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex</code></pre>
-            <button class="copy" type="button" data-copy="irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex">Copiar</button>
+    <main id="top">
+      <div class="wrap">
+        <!-- hero -->
+        <div class="hero">
+          <div class="hero-grid">
+            <div>
+              <span class="badge"><span class="dot" aria-hidden="true"></span> Autoalojado · sin dependencias</span>
+              <h1>Tu nube privada,<br />en <em>tu ordenador</em>.</h1>
+              <p class="hero-lead">
+                MyCloud convierte cualquier equipo en un panel de archivos con usuarios, roles,
+                enlaces con contraseña y publicación con tu dominio. Un comando y ya está.
+              </p>
+
+              <div class="install" id="instalar">
+                <div class="install-tabs" role="tablist" aria-label="Sistema operativo">
+                  <button class="install-tab" role="tab" aria-selected="true" aria-controls="cmd-win" id="tab-win" data-os="win">Windows</button>
+                  <button class="install-tab" role="tab" aria-selected="false" aria-controls="cmd-nix" id="tab-nix" data-os="nix">Linux / macOS</button>
+                </div>
+                <div class="install-line" id="cmd-win" role="tabpanel" aria-labelledby="tab-win">
+                  <code class="install-code"><span class="prompt">&gt;</span><span class="cmd-text" data-copy="irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex">irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex</span></code>
+                  <button class="copy-btn" type="button" data-target="cmd-win">Copiar</button>
+                </div>
+                <div class="install-line" id="cmd-nix" role="tabpanel" aria-labelledby="tab-nix" hidden>
+                  <code class="install-code"><span class="prompt">$</span><span class="cmd-text" data-copy="curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash">curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash</span></code>
+                  <button class="copy-btn" type="button" data-target="cmd-nix">Copiar</button>
+                </div>
+              </div>
+
+              <p class="hero-meta">
+                <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Node.js 20 o superior</span>
+                <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Sin npm install</span>
+                <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Windows, Linux y macOS</span>
+              </p>
+            </div>
+
+            <div class="shot" role="img" aria-label="Vista del panel de MyCloud con unidades, carpetas y archivos">
+              <div class="shot-bar"><i></i><i></i><i></i><b>127.0.0.1:8090</b></div>
+              <div class="app">
+                <div class="app-side">
+                  <div class="app-brand"><span>☁</span> MyCloud</div>
+                  <div class="app-nav">
+                    <div class="on"><i></i> Archivos</div>
+                    <div><i></i> Compartidos</div>
+                    <div><i></i> Administración</div>
+                  </div>
+                  <div class="app-sec">Unidades</div>
+                  <div class="app-drive"><i class="ic"></i><b>Disco D:</b><span>EXT</span></div>
+                  <div class="app-drive"><i class="ic"></i><b>Disco E:</b></div>
+                </div>
+                <div class="app-main">
+                  <div class="app-crumbs">D: <span>/</span> <b>Media</b> <span>/</span> Fotos</div>
+                  <div class="app-title"><strong>Fotos</strong><span>28 elementos · 3,4 GB</span></div>
+                  <div class="app-table">
+                    <div class="app-row"><span class="ic folder"></span><span class="nm">Viajes 2026</span><span class="sz">Carpeta</span></div>
+                    <div class="app-row"><span class="ic folder"></span><span class="nm">Familia</span><span class="sz">Carpeta</span></div>
+                    <div class="app-row"><span class="ic"></span><span class="nm">portada.jpg</span><span class="sz">4,8 MB</span></div>
+                    <div class="app-row"><span class="ic"></span><span class="nm">notas.md</span><span class="sz">12 KB</span></div>
+                  </div>
+                  <div class="app-foot"><span class="app-pill ok">Túnel activo</span><span class="app-pill">https://…</span><span>enlaces con contraseña</span></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="card">
-          <h3>Linux y macOS (terminal)</h3>
-          <p>Necesita Node.js 20 o superior. El instalador descarga el proyecto y lo arranca solo.</p>
-          <div class="cmd-block">
-            <pre><code>curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash</code></pre>
-            <button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash">Copiar</button>
+
+        <!-- funciones -->
+        <section id="funciones">
+          <div class="section-head">
+            <span class="eyebrow">Funciones</span>
+            <h2>Todo lo que esperas de una nube, sin la nube.</h2>
+            <p class="section-lead">
+              Pensado para usarlo tú y compartirlo con quien quieras, con permisos de verdad y sin
+              servicios de terceros por medio.
+            </p>
           </div>
-        </div>
+          <div class="grid-3">
+            <article class="card">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M9 4.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Zm0 8.6c3.3 0 6 1.7 6 3.8v2.2H3v-2.2c0-2.1 2.7-3.8 6-3.8Zm7.4-8.4a3 3 0 0 1 0 6 3 3 0 0 1 0-6Zm.4 7.4c2.5.4 4.2 1.9 4.2 3.8v2.2h-4.2v-2.2c0-1.5-.7-2.8-1.9-3.7.6-.1 1.2-.1 1.9-.1Z" fill="currentColor" /></svg></span>
+              <h3>Usuarios y roles</h3>
+              <p>Administrador, moderador e invitado. Cuentas fijas o temporales con caducidad exacta y sesiones que se cierran solas.</p>
+            </article>
+            <article class="card">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5.4h16v4.2H4V5.4Zm0 6h16v7.2H4v-7.2Zm3 2.4v1.8h4.2v-1.8H7Z" fill="currentColor" /></svg></span>
+              <h3>Discos reales</h3>
+              <p>Detecta las unidades del equipo y trabaja directamente sobre ellas. La unidad del sistema nunca se expone.</p>
+            </article>
+            <article class="card">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M9.4 7.2H7a4.8 4.8 0 0 0 0 9.6h2.4v-1.8H7a3 3 0 0 1 0-6h2.4V7.2Zm5.2 0H17a4.8 4.8 0 0 1 0 9.6h-2.4v-1.8H17a3 3 0 0 0 0-6h-2.4V7.2ZM8.4 11.1h7.2v1.8H8.4v-1.8Z" fill="currentColor" /></svg></span>
+              <h3>Enlaces compartidos</h3>
+              <p>Comparte un archivo o una carpeta con contraseña, caducidad y límite de descargas. URL directa incluida.</p>
+            </article>
+            <article class="card">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 2.8 20 6v6.1c0 4.2-3.3 7.6-8 9.1-4.7-1.5-8-4.9-8-9.1V6l8-3.2Zm0 2.1L6 7.3v4.8c0 3.2 2.5 5.8 6 7.1 3.5-1.3 6-3.9 6-7.1V7.3l-6-2.4Z" fill="currentColor" /></svg></span>
+              <h3>Panel de administración</h3>
+              <p>Usuarios, unidades visibles, diagnóstico del servidor, registro de errores y actualizaciones desde la propia app.</p>
+            </article>
+            <article class="card">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4.2a7.8 7.8 0 0 1 7.4 5.3h-2.1A5.9 5.9 0 0 0 12 6a5.9 5.9 0 0 0-5.4 3.5H9v1.8H4V6.4h1.8v1.9A7.8 7.8 0 0 1 12 4.2Zm0 15.6a7.8 7.8 0 0 1-7.4-5.3h2.1A5.9 5.9 0 0 0 12 18a5.9 5.9 0 0 0 5.4-3.5H15v-1.8h5v4.9h-1.8v-1.9A7.8 7.8 0 0 1 12 19.8Z" fill="currentColor" /></svg></span>
+              <h3>Cloudflare integrado</h3>
+              <p>Túnel rápido o tu dominio propio: la app instala <code>cloudflared</code>, crea el túnel y lo mantiene conectado.</p>
+            </article>
+            <article class="card">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M5 4.4h14v2H5v-2Zm0 6.6h14v2H5v-2Zm0 6.6h9v2H5v-2Z" fill="currentColor" /></svg></span>
+              <h3>Registro de actividad</h3>
+              <p>Accesos, cambios, avisos y errores en una pestaña con filtros. Los problemas se localizan sin mirar la consola.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- cómo funciona -->
+        <section id="como">
+          <div class="section-head">
+            <span class="eyebrow">Cómo funciona</span>
+            <h2>Tres pasos y está en marcha.</h2>
+          </div>
+          <div class="steps">
+            <article class="step">
+              <h3>Instala</h3>
+              <p>Un comando descarga MyCloud en tu carpeta personal y comprueba que tengas Node.js 20 o superior.</p>
+            </article>
+            <article class="step">
+              <h3>Configura</h3>
+              <p>El asistente te pide tu usuario y contraseña y te deja elegir cómo entrar: solo tu equipo, túnel de Cloudflare o tu dominio.</p>
+            </article>
+            <article class="step">
+              <h3>Comparte</h3>
+              <p>Sube archivos, crea enlaces con contraseña y decide qué puede hacer cada persona. Todo se queda en tu equipo.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- seguridad -->
+        <section id="seguridad">
+          <div class="security">
+            <div class="section-head" style="margin: 0">
+              <span class="eyebrow">Seguridad</span>
+              <h2>Diseñado para exponerlo sin sustos.</h2>
+              <p class="section-lead">
+                No hay base de datos ni servicios externos: los usuarios, los enlaces y el registro
+                viven en una carpeta del propio programa.
+              </p>
+              <pre class="tree" aria-label="Contenido de la carpeta data">data/
+├── settings.json   secreto de sesiones y preferencias
+├── users.json      usuarios, roles y hashes scrypt
+├── shares.json     enlaces compartidos
+└── logs.json       registro de actividad</pre>
+            </div>
+            <ul class="checks">
+              <li><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg><span><b>Contraseñas con scrypt</b> y sesiones firmadas con HMAC-SHA256.</span></li>
+              <li><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg><span><b>Permisos por endpoint</b>: cada rol solo alcanza lo suyo.</span></li>
+              <li><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg><span><b>La carpeta de datos no es accesible</b> desde el panel ni desde los enlaces.</span></li>
+              <li><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg><span><b>Rutas confinadas</b> y bloqueo de <code>..</code> en todo lo que se comparte.</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- otras formas -->
+        <section id="otras">
+          <div class="section-head">
+            <span class="eyebrow">Alternativas</span>
+            <h2>Si prefieres descargarlo.</h2>
+            <p class="section-lead">Las mismas versiones empaquetadas: descomprime y ejecuta el inicio.</p>
+          </div>
+          <div class="grid-3">
+            <a class="card" href="/downloads/mycloud-windows.zip">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 3.6h7.2L18 8.4v12H6v-16.8Zm7.2 0v4.8H18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+              <h3>Windows · ZIP</h3>
+              <p>Paquete generado por este servidor. Descomprime y abre <code>iniciar.bat</code>.</p>
+            </a>
+            <a class="card" href="/downloads/mycloud-linux.tar.gz">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7l4 4h8l4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+              <h3>Linux · tar.gz</h3>
+              <p>Paquete generado por este servidor. Descomprime y ejecuta <code>./iniciar.sh</code>.</p>
+            </a>
+            <a class="card" href="https://github.com/profilebiome/mycloud">
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <h3>Con git</h3>
+              <p><code>git clone</code> y arranca con <code>node server/index.js</code>.</p>
+            </a>
+          </div>
+        </section>
+
+        <!-- faq -->
+        <section id="preguntas">
+          <div class="section-head">
+            <span class="eyebrow">Preguntas</span>
+            <h2>Lo que suele preguntarse antes de instalarlo.</h2>
+          </div>
+          <div class="faq">
+            <details>
+              <summary>¿Necesito una cuenta o pagar algo?</summary>
+              <p>No. MyCloud se ejecuta en tu equipo y no habla con ningún servicio externo. Solo necesitas Node.js 20 o superior.</p>
+            </details>
+            <details>
+              <summary>¿Mis archivos se suben a la nube?</summary>
+              <p>No. La app lee y escribe directamente en las unidades de tu equipo. En <code>data/</code> solo guarda usuarios, enlaces y el registro.</p>
+            </details>
+            <details>
+              <summary>¿Cómo lo abro desde fuera de casa?</summary>
+              <p>Con Cloudflare Tunnel: el asistente instala <code>cloudflared</code> y puede crear el túnel por ti, con una URL temporal o tu propio dominio. Todo desde el panel, sin tocar configuración a mano.</p>
+            </details>
+            <details>
+              <summary>¿Puedo instalarlo en Windows y en Linux?</summary>
+              <p>Sí, y en macOS. El instalador de Windows usa PowerShell; el de Linux y macOS una terminal. También hay ZIP y tar.gz listos para descomprimir.</p>
+            </details>
+          </div>
+        </section>
       </div>
-      <p class="meta">Se instala en <code>~/MyCloud</code> (o <code>%USERPROFILE%\MyCloud</code>) y arranca en <code>http://127.0.0.1:8090</code>. Carpeta y puerto se pueden cambiar con <code>MYCLOUD_DIR</code> y <code>MYCLOUD_PORT</code>.</p>
-
-      <h2>2 · O descarga el paquete</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Windows</h3>
-          <p>Archivo ZIP portable. Descomprime, ejecuta <code>iniciar.bat</code> y abre el panel en tu navegador.</p>
-          <a class="cta" href="/downloads/mycloud-windows.zip" download>Descargar para Windows (.zip)</a>
-          <span class="meta">Incluye <code>iniciar.bat</code> · requiere Node.js 20+</span>
-        </div>
-        <div class="card">
-          <h3>Linux y macOS</h3>
-          <p>Paquete tar.gz. Descomprime, ejecuta <code>./iniciar.sh</code> y abre el panel.</p>
-          <a class="cta" href="/downloads/mycloud-linux.tar.gz" download>Descargar para Linux / macOS (.tar.gz)</a>
-          <span class="meta">Incluye <code>iniciar.sh</code> · requiere Node.js 20+</span>
-        </div>
-      </div>
-
-      <h2>3 · Ponlo en marcha</h2>
-      <div class="card">
-        <ol>
-          <li>Instala <b>Node.js 20 o superior</b> desde <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a> (no hace falta nada más).</li>
-          <li>Descomprime el archivo descargado en una carpeta tuya.</li>
-          <li>Ejecuta <code>iniciar.bat</code> (Windows) o <code>./iniciar.sh</code> (Linux/macOS).</li>
-          <li>Abre <code>http://127.0.0.1:8090</code> y crea tu administrador con el asistente.</li>
-        </ol>
-        <div class="row">
-          <a class="cta secondary" href="/">Abrir el panel de este equipo</a>
-        </div>
-      </div>
-
-      <h2>4 · Publícalo en internet (opcional)</h2>
-      <div class="card">
-        <h3>Cloudflare Tunnel</h3>
-        <p>
-          En el asistente de primer uso elige <b>Túnel rápido de Cloudflare</b> o <b>Mi dominio con
-          Cloudflare</b>. MyCloud <b>descarga cloudflared por ti</b> (sin permisos de administrador) y,
-          con el túnel rápido, arranca el túnel y rellena la URL pública automáticamente.
-        </p>
-        <p>Si prefieres instalarlo a mano, enlaces oficiales:</p>
-        <div class="row">
-          <a class="cta secondary" href="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" rel="noopener">cloudflared para Windows (.exe)</a>
-          <a class="cta secondary" href="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64" rel="noopener">cloudflared para Linux (amd64)</a>
-          <a class="cta secondary" href="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64" rel="noopener">cloudflared para Linux (arm64)</a>
-        </div>
-      </div>
-
-      <p class="note">
-        <b>¿Dónde se guarda todo?</b> Los usuarios, los enlaces y el registro viven en la carpeta
-        <code>data/</code> del programa; tus archivos no se copian nunca. Para hacer copia de seguridad,
-        guarda esa carpeta. El panel no muestra la unidad del sistema (<code>C:</code>) en ningún caso.
-      </p>
-
-      <footer>
-        <span>MyCloud · panel de archivos autoalojado</span>
-        <span><a href="/">Panel</a> · <a href="/instalar">Instalación</a></span>
-      </footer>
     </main>
+
+    <footer>
+      <div class="wrap footer-inner">
+        <span>MyCloud · instalado en este equipo · <a href="/">ir al panel</a></span>
+        <div class="footer-links">
+          <a href="https://github.com/profilebiome/mycloud">Repositorio</a>
+          <a href="https://github.com/profilebiome/mycloud#readme">Documentación</a>
+          <a href="https://github.com/profilebiome/mycloud/archive/refs/heads/main.zip">ZIP</a>
+          <a href="https://github.com/profilebiome/mycloud/archive/refs/heads/main.tar.gz">tar.gz</a>
+        </div>
+      </div>
+    </footer>
+
     <script src="/js/instalar.js"></script>
   </body>
 </html>
