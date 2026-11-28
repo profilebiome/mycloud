@@ -15,6 +15,32 @@ de actividad y actualizaciones que se instalan desde la propia app.
 
 ---
 
+## Instalación en un comando
+
+Página con los comandos y botones para copiar: **<https://profilebiome.github.io/mycloud/>**
+
+**Windows** (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex
+```
+
+**Linux y macOS** (terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash
+```
+
+El instalador comprueba Node.js (en Windows intenta instalarlo con `winget` si falta),
+descarga el proyecto en `~/MyCloud` (`%USERPROFILE%\MyCloud` en Windows), lo actualiza si ya
+existía y arranca el panel en <http://127.0.0.1:8090>. Variables: `MYCLOUD_DIR` (carpeta),
+`MYCLOUD_PORT` (puerto) y `MYCLOUD_NO_START=1` (instalar sin arrancar).
+
+> Con MyCloud ya en marcha, la página **`/instalar`** del propio servidor ofrece estos mismos
+> comandos con botón de copiar y los paquetes ZIP/tar.gz para otro equipo.
+
+---
+
 ## Instalación desde este repositorio
 
 Requisito: **Node.js 20 o superior** (no hay dependencias que instalar).
