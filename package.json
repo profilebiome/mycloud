@@ -1,6 +1,6 @@
 {
   "name": "mycloud",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Panel de archivos autoalojado al estilo Nextcloud para navegar los discos de tu PC y compartir archivos con enlaces protegidos.",
