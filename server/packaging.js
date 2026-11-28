@@ -19,6 +19,8 @@ const SKIP = new Set([
   '.thinkrail',
   '.freebuff',
   '.github',
+  '.cache',
+  'installer',
   'scripts',
   'dist',
   'dist-site',

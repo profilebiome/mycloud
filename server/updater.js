@@ -36,6 +36,8 @@ const SKIP_NAMES = new Set([
   '.thinkrail',
   '.freebuff',
   '.github',
+  '.cache',
+  'installer',
   'scripts',
   'dist',
   'dist-site',
