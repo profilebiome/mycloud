@@ -327,7 +327,7 @@
       /* ================================================================ héroe */
       .hero {
         position: relative;
-        padding-top: clamp(26px, 3.4vw, 46px);
+        padding-top: clamp(30px, 4.2vw, 58px);
         padding-bottom: clamp(18px, 2.4vw, 34px);
         text-align: center;
         isolation: isolate;
@@ -340,22 +340,9 @@
         margin-inline: auto;
       }
 
-      .eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 18px;
-        font-size: 0.76rem;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--muted);
-      }
-
-      .eyebrow i {
-        width: 22px;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, var(--accent));
+      /* La última sección hace de cierre: un poco más de aire abajo. */
+      main > section:last-of-type {
+        padding-bottom: clamp(84px, 11vw, 150px);
       }
 
       h1 {
@@ -1114,24 +1101,6 @@
         max-width: 68ch;
       }
 
-      /* ============================================================ cierre */
-      .closing {
-        position: relative;
-        padding-block: clamp(64px, 9vw, 128px);
-        text-align: center;
-        overflow: hidden;
-        background: radial-gradient(90% 130% at 50% 108%, rgba(74, 168, 255, 0.17), transparent 68%);
-      }
-
-      .closing h2 {
-        max-width: 20ch;
-        margin-inline: auto;
-      }
-
-      .closing .hero-cta {
-        margin-top: 30px;
-      }
-
       /* ============================================================ animaciones */
       @keyframes fadeUp {
         from {
@@ -1276,10 +1245,6 @@
         .hero {
           padding-top: 34px;
         }
-        .eyebrow {
-          font-size: 0.7rem;
-          margin-bottom: 16px;
-        }
         .hero-cta {
           flex-direction: column;
           align-items: stretch;
@@ -1393,7 +1358,6 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="wrap">
           <div class="hero-copy">
-            <p class="eyebrow reveal"><i aria-hidden="true"></i> Windows · Linux · macOS</p>
             <h1 id="hero-title">
               <span class="rise" style="--delay: 40ms"><span>Tu nube privada,</span></span>
               <span class="rise" style="--delay: 100ms"><span>en <em>tu ordenador</em>.</span></span>
@@ -1874,28 +1838,6 @@
         </div>
       </section>
 
-      <!-- ============================================================== cierre -->
-      <section class="closing" aria-labelledby="cierre-title">
-        <div class="wrap">
-          <h2 id="cierre-title" class="reveal">Tu nube, esta vez <em>de verdad</em> tuya.</h2>
-          <div class="hero-cta reveal" style="--delay: 90ms">
-            <a
-              class="btn btn-primary"
-              href="https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe"
-              rel="noopener"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.7 11 4.7v6.6H4V5.7Zm8-1.1 8-1.2v7.3h-8V4.6ZM4 12.7h7v6.6l-7-1v-5.6Zm8 0h8v7.3l-8-1.2v-6.1Z" fill="currentColor" /></svg>
-              Instalar en Windows
-            </a>
-            <a class="btn" href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz" rel="noopener">
-              Linux y macOS
-            </a>
-          </div>
-          <p class="hero-note reveal" style="--delay: 140ms">
-            36 MB · sin cuenta · sin permisos de administrador
-          </p>
-        </div>
-      </section>
     </main>
 
     <script src="/js/instalar.js"></script>
