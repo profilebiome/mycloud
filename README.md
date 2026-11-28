@@ -15,51 +15,55 @@ de actividad y actualizaciones que se instalan desde la propia app.
 
 ---
 
-## Instalación en un comando
+## Instalación
 
-Página oficial de descargas: **<https://mycloud.profilebio.me/>** (botones para Windows y
-Linux, comandos con botón de copiar). Esa web es estática: **no ejecuta MyCloud**, solo
-reparte el programa. Todo lo que hagas con tus archivos ocurre en tu equipo.
+Página oficial de descargas: **<https://mycloud.profilebio.me/>**. Esa web es estática:
+**no ejecuta MyCloud**, solo reparte el programa. Todo lo que hagas con tus archivos ocurre
+en tu equipo.
 
-**Windows** (PowerShell):
+### Windows · instalador `.exe` (recomendado)
+
+[**Descargar MyCloud-Setup.exe**](https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe)
+Doble clic, siguiente y listo. El instalador:
+
+- **trae Node.js dentro**: no hay que instalar nada más;
+- **no pide permisos de administrador** (instala en tu usuario, `%LOCALAPPDATA%\Programs\MyCloud`);
+- **no abre ninguna ventana de consola**;
+- crea los accesos directos **MyCloud** (abre el panel), **Detener MyCloud** y **Desinstalar**, y
+  **abre el panel** al terminar para crear la cuenta y seguir configurando todo;
+- al reinstalar conserva `data\` (usuarios, enlaces y registro).
+
+> Windows puede avisar con SmartScreen porque el instalador no está firmado con un
+> certificado comercial: **Más información → Ejecutar de todas formas**.
+
+### Windows · un comando (PowerShell)
 
 ```powershell
 irm https://mycloud.profilebio.me/install.ps1 | iex
 ```
 
-**Linux y macOS** (terminal):
+### Linux y macOS
 
 ```bash
 curl -fsSL https://mycloud.profilebio.me/install.sh | bash
 ```
 
-También sirven las URL del repositorio:
-
-```powershell
-irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex
-```
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash
-```
-
-El instalador comprueba Node.js (en Windows intenta instalarlo con `winget` si falta),
-descarga el **último paquete publicado** en
+Ambos comandos descargan el **último paquete publicado** en
 [Releases](https://github.com/profilebiome/mycloud/releases) en `~/MyCloud`
-(`%USERPROFILE%\MyCloud` en Windows), conserva `data/` si ya había una instalación y arranca
-el panel en <http://127.0.0.1:8090>. Variables: `MYCLOUD_DIR` (carpeta), `MYCLOUD_PORT`
-(puerto) y `MYCLOUD_NO_START=1` (instalar sin arrancar).
+(`%USERPROFILE%\MyCloud` en Windows), conservan `data/` si ya había una instalación y
+arrancan el panel en <http://127.0.0.1:8090>. Variables: `MYCLOUD_DIR` (carpeta),
+`MYCLOUD_PORT` (puerto) y `MYCLOUD_NO_START=1` (instalar sin arrancar).
 
 ### Descarga directa (sin comandos)
 
-| Sistema | Archivo |
-| --- | --- |
-| Windows 10/11 | [mycloud-windows.zip](https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip) |
-| Linux y macOS | [mycloud-linux.tar.gz](https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz) |
+| Sistema | Archivo | Qué hace |
+| --- | --- | --- |
+| Windows 10/11 | [MyCloud-Setup.exe](https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe) | Instala todo y abre el panel |
+| Windows portable | [mycloud-windows.zip](https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip) | Descomprime y abre `iniciar.bat` |
+| Linux y macOS | [mycloud-linux.tar.gz](https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz) | Descomprime y ejecuta `./iniciar.sh` |
 
-Descomprime y ejecuta `iniciar.bat` (Windows) o `./iniciar.sh` (Linux y macOS). Los paquetes
-traen el programa completo; `data/` (usuarios, enlaces y registro) se crea a tu lado en el
-primer arranque.
+Los paquetes ZIP/tar.gz traen el programa completo y necesitan **Node.js 20+**; `data/`
+(usuarios, enlaces y registro) se crea a tu lado en el primer arranque.
 
 > Con MyCloud ya en marcha, la página **`/instalar`** del propio servidor es exactamente la
 > misma página que la web oficial, y `/downloads/mycloud-*` genera el paquete desde tu copia.
@@ -105,6 +109,8 @@ esa pestaña se instala `cloudflared` (Windows, Linux y macOS), se crea el túne
 apunta tu dominio y se comprueba la URL pública, sin tocar la terminal.
 
 > Si no quieres que se abra el navegador: `MYCLOUD_OPEN=0`. Para forzarlo: `MYCLOUD_OPEN=1`.
+> `node server/index.js --open` hace lo mismo y `--stop` detiene el servidor que esté en
+> marcha (lee `data/server.pid` y comprueba que sea el suyo antes de pararlo).
 
 Para desarrollo con recarga automática del servidor:
 
@@ -413,13 +419,50 @@ public/
 scripts/
 ├── build-site.mjs      # arma el sitio que publica GitHub Pages
 ├── package.mjs         # genera los paquetes del release
+├── build-installer.mjs # genera MyCloud-Setup.exe (Node incluido, sin consola)
+├── audit.mjs           # auditoría de punta a punta (npm test)
 └── arreglar-dominio.mjs# diagnóstico y arreglo del DNS del dominio oficial
+installer/
+├── mycloud.nsi   # instalador NSIS (accesos directos, desinstalador)
+└── MyCloud.ico   # icono del instalador y de los accesos
 .github/workflows/
 ├── pages.yml     # publica mycloud.profilebio.me
 └── release.yml   # empaqueta y publica los instaladores en cada tag
 install.ps1       # instalador de Windows (un comando)
 install.sh        # instalador de Linux y macOS (un comando)
 ```
+
+## El instalador de Windows (`MyCloud-Setup.exe`)
+
+`scripts/build-installer.mjs` descarga Node.js para Windows, copia `node.exe` cambiándole el
+subsistema PE de consola a ventanas (**sin ventana negra**) y compila `installer/mycloud.nsi`
+con NSIS. Resultado: `dist/MyCloud-Setup.exe` (~22 MB) que instala en
+`%LOCALAPPDATA%\Programs\MyCloud` **sin permisos de administrador**, con estos accesos:
+
+| Acceso directo | Qué hace |
+| --- | --- |
+| **MyCloud** (escritorio y menú Inicio) | Arranca el servidor en segundo plano y abre el panel |
+| **Detener MyCloud** | `mycloud-server.exe … --stop` (lee `data/server.pid` y comprueba que sea suyo) |
+| **Desinstalar MyCloud** | Quita archivos, accesos y registro; pregunta si borrar `data\` |
+
+```bash
+npm run installer     # requiere makensis (NSIS 3) en el PATH
+```
+
+En Windows, sin NSIS instalado, vale el zip portable: `.cache/nsis/`.
+
+## Auditoría
+
+```bash
+npm test                              # 20 comprobaciones (sin tocar discos)
+MYCLOUD_AUDIT_DIR=E:\pruebas npm test # + subir/listar/renombrar/descargar/borrar y enlaces
+```
+
+`scripts/audit.mjs` arranca un servidor con datos temporales y verifica: sesión y permisos por
+rol, alta y login, bloqueo de rutas privadas, recorrido de directorios, usuarios y roles,
+registro, enlaces con contraseña (incluida la descarga sin desbloquear), protección de la
+carpeta `data`, generación de paquetes y las firmas de las cookies. Termina con código 1 si
+algo falla.
 
 ## La web oficial (`mycloud.profilebio.me`)
 
@@ -432,10 +475,10 @@ página existe una sola vez, en `public/instalar.html` (la misma que sirve la ap
   `public/instalar.html`, `public/js/instalar.js`, `install.ps1`, `install.sh` o del propio
   script. También se puede ejecutar a mano desde *Actions → Publicar la web*.
 - **Publicar instaladores**: al empujar un tag `v1.2.3` (la versión debe coincidir con
-  `package.json`), `.github/workflows/release.yml` genera `mycloud-windows.zip` y
-  `mycloud-linux.tar.gz`, arranca el paquete de Linux en limpio para comprobarlo y los sube a
-  GitHub Releases. Los enlaces de la web usan `releases/latest/download/…`, así que no hay que
-  tocar el HTML al publicar una versión nueva.
+  `package.json`), `.github/workflows/release.yml` genera `MyCloud-Setup.exe`,
+  `mycloud-windows.zip` y `mycloud-linux.tar.gz`, arranca el paquete de Linux en limpio para
+  comprobarlo y los sube a GitHub Releases. Los enlaces de la web usan
+  `releases/latest/download/…`, así que no hay que tocar el HTML al publicar una versión nueva.
 - **DNS**: `mycloud.profilebio.me` debe ser un `CNAME` a `profilebiome.github.io` en modo
   **DNS only** (nube gris). Si el dominio devuelve el **error 1033** de Cloudflare, el registro
   apunta a un túnel apagado: `node scripts/arreglar-dominio.mjs --check` lo diagnostica y

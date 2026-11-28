@@ -988,12 +988,12 @@
               <div class="dl-row" id="instalar">
                 <a
                   class="btn btn-primary"
-                  href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip"
+                  href="https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe"
                   rel="noopener"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.7 11 4.7v6.6H4V5.7Zm8-1.1 8-1.2v7.3h-8V4.6ZM4 12.7h7v6.6l-7-1v-5.6Zm8 0h8v7.3l-8-1.2v-6.1Z" fill="currentColor" /></svg>
-                  Descargar para Windows
-                  <span class="dl-meta">.zip</span>
+                  Instalar en Windows
+                  <span class="dl-meta">.exe</span>
                 </a>
                 <a
                   class="btn"
@@ -1001,12 +1001,15 @@
                   rel="noopener"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 20 7.3v9.4L12 20.6 4 16.7V7.3l8-3.9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M4 7.3 12 11l8-3.7M12 11v9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
-                  Descargar para Linux
+                  Instalar en Linux
                   <span class="dl-meta">.tar.gz</span>
                 </a>
               </div>
               <p class="dl-note">
-                Windows 10/11, Linux y macOS · menos de 1 MB · necesitas
+                El instalador de Windows no pide administrador, no abre ninguna ventana de consola y
+                al terminar abre el panel. También hay
+                <a href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip" rel="noopener">versión portable .zip</a>.
+                En Linux y macOS hace falta
                 <a href="https://nodejs.org" rel="noopener">Node.js 20 o superior</a>.
                 <a href="https://github.com/profilebiome/mycloud/releases" rel="noopener">Todas las versiones</a>
               </p>
@@ -1159,21 +1162,30 @@
         <section id="otras">
           <div class="section-head">
             <span class="eyebrow">Descargar</span>
-            <h2>Elige tu sistema y descomprime.</h2>
+            <h2>Elige tu sistema y listo.</h2>
             <p class="section-lead">
-              Paquetes listos para usar, generados desde el código de este repositorio. Dentro
-              encontrarás <code>iniciar.bat</code> (Windows) o <code>iniciar.sh</code> (Linux y macOS).
+              En Windows el instalador hace todo solo: deja el programa y su runtime, crea los
+              accesos directos y abre el panel. En Linux y macOS es descomprimir y ejecutar.
             </p>
           </div>
           <div class="grid-3">
             <a
               class="card"
-              href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip"
+              href="https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe"
               rel="noopener"
             >
               <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 3.6h7.2L18 8.4v12H6v-16.8Zm7.2 0v4.8H18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
-              <h3>Windows · ZIP</h3>
-              <p>Descomprime, abre <code>iniciar.bat</code> y el panel se abre solo en el navegador (<code>127.0.0.1:8090</code>).</p>
+              <h3>Windows · instalador</h3>
+              <p>Doble clic, siguiente y listo: no pide administrador, no abre consola y al terminar el panel se abre con el asistente de cuenta.</p>
+            </a>
+            <a
+              class="card"
+              href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip"
+              rel="noopener"
+            >
+              <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7l4 4h8l4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+              <h3>Windows · portable</h3>
+              <p>Sin instalar nada: descomprime, abre <code>iniciar.bat</code> y el panel se abre solo en el navegador.</p>
             </a>
             <a
               class="card"
@@ -1183,11 +1195,6 @@
               <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7l4 4h8l4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
               <h3>Linux y macOS · tar.gz</h3>
               <p>Descomprime, ejecuta <code>./iniciar.sh</code> y abre el panel en el navegador.</p>
-            </a>
-            <a class="card" href="https://github.com/profilebiome/mycloud/releases" rel="noopener">
-              <span class="ico"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <h3>Todas las versiones</h3>
-              <p>Historial de paquetes publicados y notas de cada versión en GitHub Releases.</p>
             </a>
           </div>
         </section>
@@ -1216,8 +1223,12 @@
               <p>No. Esta página solo distribuye el programa: los archivos, los usuarios y los enlaces viven en el equipo donde instalas MyCloud.</p>
             </details>
             <details>
+              <summary>¿Windows me avisa al abrir el instalador?</summary>
+              <p>Es SmartScreen: el instalador no está firmado con un certificado comercial. Pulsa <b>Más información → Ejecutar de todas formas</b>. No pide permisos de administrador ni instala nada fuera de tu usuario.</p>
+            </details>
+            <details>
               <summary>¿Puedo instalarlo en Windows y en Linux?</summary>
-              <p>Sí, y en macOS. Descarga el ZIP de Windows o el tar.gz de Linux y macOS, o usa el instalador de un solo comando (PowerShell en Windows, terminal en Linux y macOS).</p>
+              <p>Sí, y en macOS. En Windows usa el instalador <code>.exe</code> (o el <code>.zip</code> portable); en Linux y macOS el <code>.tar.gz</code>, o el instalador de un solo comando.</p>
             </details>
           </div>
         </section>
