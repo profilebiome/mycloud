@@ -3,6 +3,9 @@ name: Publicar la web
 # La página existe una sola vez, en `public/instalar.html` (la misma que sirve
 # la app en /instalar). Aquí se arma el sitio de mycloud.profilebio.me con
 # `scripts/build-site.mjs` y se publica en GitHub Pages.
+#
+# En dos trabajos (armar y desplegar) para que el artefacto de Pages quede
+# cerrado antes de pedir el despliegue.
 
 on:
   push:
@@ -24,14 +27,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publicar:
+  armar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.despliegue.outputs.page_url }}
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
@@ -52,6 +52,17 @@ jobs:
         with:
           path: dist-site
 
+  desplegar:
+    needs: armar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
       - name: Desplegar
         id: despliegue
         uses: actions/deploy-pages@v4
+        with:
+          timeout: 600000
+          error_count: 20
+          reporting_interval: 5000
