@@ -1689,6 +1689,108 @@ function renderAccessPanel(data) {
   if (!data.cloudflared?.installed) manual.append(commandBlock('Instalar cloudflared', data.commands.install));
   manual.append(commandBlock('Levantar el túnel', data.commands.quick));
 
+  const namedStatus = el('p', {
+    class: 'file-sub',
+    text: data.named?.running
+      ? `Túnel con dominio conectado: ${data.named.url}`
+      : data.named?.loggedIn
+        ? 'Cuenta de Cloudflare autorizada · túnel detenido'
+        : 'Falta autorizar tu cuenta de Cloudflare (solo la primera vez)',
+  });
+
+  const loginBtn = el('button', { class: 'btn', type: 'button', text: 'Iniciar sesión en Cloudflare' });
+  loginBtn.hidden = Boolean(data.named?.loggedIn);
+  loginBtn.addEventListener('click', async () => {
+    loginBtn.disabled = true;
+    namedStatus.className = 'file-sub';
+    namedStatus.textContent = 'Abriendo la autorización de Cloudflare…';
+    try {
+      const started = await api('/api/admin/tunnel/login', { method: 'POST' });
+      if (started.login?.url) window.open(started.login.url, '_blank', 'noopener');
+      namedStatus.textContent = 'Autoriza MyCloud en Cloudflare en el navegador. Esperando la confirmación…';
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const fresh = await api('/api/admin/access');
+        if (fresh.named?.loggedIn) {
+          toast('Cuenta de Cloudflare autorizada', 'ok');
+          loadAdminAccess();
+          return;
+        }
+      }
+      namedStatus.textContent = 'No se completó la autorización. Vuelve a intentarlo.';
+    } catch (err) {
+      namedStatus.textContent = err.message;
+      namedStatus.className = 'file-sub access-error';
+    } finally {
+      loginBtn.disabled = false;
+    }
+  });
+
+  const connectBtn = el('button', { class: 'btn primary', type: 'button', text: 'Conectar mi dominio' });
+  connectBtn.hidden = !data.named?.loggedIn;
+  connectBtn.addEventListener('click', async () => {
+    connectBtn.disabled = true;
+    namedStatus.className = 'file-sub';
+    namedStatus.textContent = 'Conectando el túnel con tu dominio…';
+    try {
+      const hostname = (domainInput.value.trim() || publicInput.value.trim())
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/.*$/, '');
+      if (!hostname) throw new Error('Escribe tu dominio primero');
+      const state = await api('/api/admin/tunnel/connect', {
+        method: 'POST',
+        body: { hostname, tunnelName: namedTunnelSelect.value },
+      });
+      namedStatus.textContent =
+        state.warning || `Túnel conectado: ${state.url} — túnel «${state.name || 'mycloud'}»`;
+      if (state.warning) namedStatus.className = 'file-sub access-error';
+      toast('Dominio conectado', 'ok');
+      loadAdminAccess();
+    } catch (err) {
+      namedStatus.textContent = err.message;
+      namedStatus.className = 'file-sub access-error';
+      toast(err.message, 'error');
+      connectBtn.disabled = false;
+    }
+  });
+
+  const stopNamedBtn = el('button', { class: 'btn', type: 'button', text: 'Detener túnel' });
+  stopNamedBtn.hidden = !data.named?.running;
+  stopNamedBtn.addEventListener('click', async () => {
+    stopNamedBtn.disabled = true;
+    try {
+      await api('/api/admin/tunnel/stop', { method: 'POST' });
+      toast('Túnel detenido', 'ok');
+      loadAdminAccess();
+    } catch (err) {
+      toast(err.message, 'error');
+      stopNamedBtn.disabled = false;
+    }
+  });
+
+  const namedTunnelSelect = el('select', { class: 'select-sm' });
+  namedTunnelSelect.append(el('option', { value: '', text: 'Automático (el túnel de tu cuenta)' }));
+  (data.named?.tunnels || []).forEach((item) => {
+    namedTunnelSelect.append(
+      el('option', {
+        value: item.name,
+        text: `${item.name} · ${item.connections || 0} conexión(es)`,
+      }),
+    );
+  });
+  if (data.tunnel?.tunnelName) namedTunnelSelect.value = data.tunnel.tunnelName;
+
+  const namedHelp = el(
+    'div',
+    { class: 'access-help' },
+    el('p', {
+      class: 'muted',
+      text: 'MyCloud crea el túnel, apunta tu dominio y lo deja conectado. El error 1033 de Cloudflare aparece cuando el dominio apunta a un túnel que no está conectado: se resuelve con «Conectar mi dominio».',
+    }),
+    el('div', { class: 'access-actions' }, loginBtn, connectBtn, stopNamedBtn, namedStatus),
+    el('div', { class: 'field' }, el('span', { text: 'Túnel de Cloudflare' }), namedTunnelSelect),
+  );
+
   const quickHelp = el(
     'div',
     { class: 'access-help' },
@@ -1758,7 +1860,7 @@ function renderAccessPanel(data) {
     body.querySelectorAll('.access-mode-block').forEach((node) => node.remove());
     const current = el('div', { class: 'access-mode-block stack' });
     if (mode.value === 'quick') current.append(publicField, quickHelp, el('div', { class: 'access-actions' }, testBtn, result));
-    else if (mode.value === 'domain') current.append(domainField, publicField, domainHelp, el('div', { class: 'access-actions' }, testBtn, result));
+    else if (mode.value === 'domain') current.append(domainField, publicField, namedHelp, domainHelp, el('div', { class: 'access-actions' }, testBtn, result));
     else current.append(el('p', { class: 'muted', text: 'Solo se podrá entrar desde este equipo o desde la red local. Los enlaces usarán la dirección de la petición.' }));
     body.append(current);
     body.append(el('div', { class: 'access-save' }, saveBtn));

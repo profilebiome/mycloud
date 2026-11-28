@@ -69,13 +69,20 @@ import { checkUpdate, installUpdate, startUpdateChecks, updateState } from './up
 import {
   accessCommands,
   cloudflaredStatus,
+  connectNamedTunnel,
   installCloudflared,
   installProgress,
   localTarget,
+  namedTunnelState,
   quickTunnelState,
+  refreshNamedTunnels,
+  resumeNamedTunnel,
   resumeQuickTunnel,
+  startCloudflareLogin,
   startQuickTunnel,
+  stopNamedTunnel,
   stopQuickTunnel,
+  tunnelRuntime,
 } from './tunnel.js';
 import { DOWNLOADS, buildDownload } from './packaging.js';
 import {
@@ -319,6 +326,7 @@ async function setupInfo() {
     publicUrl: publicUrl(),
     envBaseUrl: Boolean(PUBLIC_BASE_URL),
     tunnel: quickTunnelState(),
+    named: namedTunnelState(),
   };
 }
 
@@ -352,6 +360,8 @@ function accessInfo(req) {
     localTarget: localTarget(),
     commands: accessCommands(),
     runtime: quickTunnelState(),
+    named: namedTunnelState(),
+    running: tunnelRuntime(),
   };
 }
 
@@ -968,6 +978,7 @@ async function handleClientError(req, res) {
 
 async function handleAdminAccess(req, res) {
   requireUser(req, 'system:manage');
+  await refreshNamedTunnels().catch(() => {});
   json(res, 200, {
     ...accessInfo(req),
     cloudflared: await cloudflaredStatus(),
@@ -1014,20 +1025,34 @@ async function handleAdminTestAccess(req, res) {
         signal: AbortSignal.timeout(8000),
         headers: { 'cache-control': 'no-cache' },
       });
+      const text = await response.text();
       let data = null;
       try {
-        data = await response.json();
+        data = JSON.parse(text);
       } catch {
         data = null;
       }
-      return { ok: response.ok && Boolean(data?.ok), status: response.status, app: data?.app || '' };
+      return {
+        ok: response.ok && Boolean(data?.ok),
+        status: response.status,
+        app: data?.app || '',
+        text: data ? '' : text.slice(0, 2000),
+      };
     } catch (err) {
       return { ok: false, status: 0, error: err.cause?.code || err.message };
     }
   };
 
   const result = await probe(target);
-  if (!result.ok && result.status === 0) {
+
+  // Cloudflare devuelve su propia página cuando el túnel no está conectado.
+  if (!result.ok && result.text && /cloudflare tunnel|error (code:?\s*)?1033|unable to resolve (this )?host|is currently unable to resolve/i.test(result.text)) {
+    result.tunnelError = 1033;
+    result.hint =
+      'Cloudflare responde 1033: el dominio apunta a un túnel que no está conectado desde este equipo. Pulsa «Conectar mi dominio» para que MyCloud arranque cloudflared con ese dominio.';
+  }
+
+  if (!result.ok && !result.hint && result.status === 0) {
     // Un túnel recién creado puede tardar en resolver por el DNS del equipo,
     // aunque el dominio ya exista en internet. Se distinguen los casos.
     let parsed = null;
@@ -1150,8 +1175,60 @@ async function handleAdminStartTunnel(req, res) {
 
 async function handleAdminStopTunnel(req, res) {
   requireUser(req, 'system:manage');
-  const state = stopQuickTunnel();
+  stopQuickTunnel();
+  const state = stopNamedTunnel();
   json(res, 200, { ...state, access: accessInfo(req) });
+}
+
+async function handleAdminLoginCloudflare(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  appendLog('info', 'tunel', `«${actor.username}» inició sesión en Cloudflare`);
+  const state = await startCloudflareLogin();
+  json(res, 200, { ...state, access: accessInfo(req) });
+}
+
+async function handleAdminConnectNamed(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  const body = await readJsonBody(req).catch(() => ({}));
+  // El dominio sale siempre de lo que escribe el usuario, nunca del código.
+  let hostname = String(body.hostname || body.domain || '').trim();
+  if (!hostname && body.publicUrl) {
+    try {
+      hostname = new URL(String(body.publicUrl)).hostname;
+    } catch {
+      hostname = '';
+    }
+  }
+  hostname = hostname.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/\.$/, '').toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(hostname)) {
+    throw new HttpError(400, 'Escribe un dominio válido (por ejemplo cloud.tudominio.com)');
+  }
+
+  try {
+    const state = await connectNamedTunnel(hostname, { tunnelName: String(body.tunnelName || '') });
+    appendLog('info', 'acceso', `«${actor.username}» conectó el dominio ${hostname}`);
+
+    // Si Cloudflare sigue devolviendo 1033, el DNS apunta a otro túnel.
+    let warning = '';
+    try {
+      const probe = await fetch(`${state.url}/healthz`, { signal: AbortSignal.timeout(6000) });
+      const text = await probe.text();
+      if (!probe.ok && /1033|cloudflare tunnel|unable to resolve/i.test(text)) {
+        warning = `Cloudflare sigue devolviendo 1033: el DNS de ${hostname} puede estar apuntando a otro túnel. Elige otro túnel en la lista y vuelve a conectar.`;
+        appendLog('warn', 'tunel', warning);
+      }
+    } catch {
+      /* aún sin DNS: normal en los primeros segundos */
+    }
+
+    json(res, 200, { ...state, warning, access: accessInfo(req) });
+  } catch (err) {
+    if (err.code === 'NEED_LOGIN') {
+      json(res, 409, { error: err.message, needLogin: true, named: namedTunnelState() });
+      return;
+    }
+    throw new HttpError(502, err.message);
+  }
 }
 
 /* -------------------------- descargas de la app --------------------------- */
@@ -1292,6 +1369,16 @@ const API_ROUTES = [
     path: /^\/api\/admin\/tunnel\/stop$/,
     methods: ['POST'],
     run: ({ req, res }) => handleAdminStopTunnel(req, res),
+  },
+  {
+    path: /^\/api\/admin\/tunnel\/login$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminLoginCloudflare(req, res),
+  },
+  {
+    path: /^\/api\/admin\/tunnel\/connect$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminConnectNamed(req, res),
   },
   {
     path: /^\/downloads\/mycloud-windows\.zip$/,
@@ -1470,6 +1557,8 @@ server.listen(PORT, HOST, () => {
   startUpdateChecks();
   // Si el acceso configurado es el túnel rápido, se reanuda solo.
   resumeQuickTunnel().catch(() => {});
+  // Si es un dominio propio, se reconecta el túnel con nombre.
+  resumeNamedTunnel().catch(() => {});
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

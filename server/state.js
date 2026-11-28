@@ -77,17 +77,21 @@ export function tunnelConfig() {
     mode: TUNNEL_MODES.includes(value.mode) ? value.mode : 'local',
     domain: String(value.domain || ''),
     quickUrl: String(value.quickUrl || ''),
+    tunnelName: String(value.tunnelName || ''),
     updatedAt: Number(value.updatedAt) || 0,
   };
 }
 
 /** Guarda la URL pública y el tipo de acceso. Ya validado en el llamador. */
-export function setPublicAccess({ publicUrl: url = '', mode = 'local', domain = '', quickUrl = '' } = {}) {
+export function setPublicAccess({ publicUrl: url = '', mode = 'local', domain = '', quickUrl = '', tunnelName = null } = {}) {
+  const current = tunnelConfig();
   settings.data.publicUrl = String(url || '').replace(/\/+$/, '');
   settings.data.tunnel = {
     mode: TUNNEL_MODES.includes(mode) ? mode : 'local',
     domain: String(domain || '').trim(),
     quickUrl: String(quickUrl || '').trim(),
+    tunnelName:
+      tunnelName === null ? String(current.tunnelName || '') : String(tunnelName || '').trim(),
     updatedAt: Date.now(),
   };
   settings.flush();

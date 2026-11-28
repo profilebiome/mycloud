@@ -399,6 +399,7 @@ public/
 | `POST` | `/api/admin/access/test` | Comprobar que la URL pública responde (y diagnóstico de DNS) |
 | `GET` `POST` | `/api/admin/cloudflared` · `/api/admin/cloudflared/install` | Estado e instalación automática de cloudflared |
 | `POST` | `/api/admin/tunnel/start` · `/api/admin/tunnel/stop` | Arrancar/parar el túnel rápido |
+| `POST` | `/api/admin/tunnel/login` · `/api/admin/tunnel/connect` | Autorizar Cloudflare y conectar el túnel del dominio propio |
 | `GET` | `/instalar` · `/downloads/mycloud-windows.zip` · `/downloads/mycloud-linux.tar.gz` | Página y paquetes de instalación |
 | `POST` | `/api/admin/maintenance` | Limpiar temporales / revisar enlaces |
 | `GET` `POST` | `/api/admin/update` · `/api/admin/update/check` · `/api/admin/update/install` | Actualizaciones |
@@ -419,6 +420,15 @@ public/
 
 ## Solución de problemas
 
+- **Cloudflare Error 1033 / «Cloudflare is currently unable to resolve it»**: el DNS de tu
+  dominio apunta a un túnel que **no tiene ninguna conexión abierta** desde este equipo.
+  Abre **Administración → Acceso → Mi dominio con Cloudflare**, elige en
+  **«Túnel de Cloudflare»** el túnel al que apunta tu dominio (suele llamarse igual que la
+  primera parte del dominio) y pulsa **Conectar mi dominio**. MyCloud arranca
+  `cloudflared tunnel run` con tu dominio y lo deja conectado; al reiniciar el servidor lo
+  reconecta solo. Si no tenías ningún túnel, se crea uno y se apunta el dominio.
+- **El dominio abre 404 en vez de MyCloud**: el túnel conectado no es el que usa ese DNS;
+  elige otro túnel en la lista y vuelve a conectar.
 - **No aparece una unidad**: conéctala y pulsa *Buscar unidades* en
   **Administración → Discos** (la detección se cachea 30 s).
 - **Un usuario no puede entrar**: revisa en **Usuarios** si está desactivado o caducado.

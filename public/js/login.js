@@ -203,7 +203,7 @@ function renderSetup() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'No se pudo configurar');
       // El usuario ya existe y la sesión está abierta: segundo paso, el acceso.
-      renderAccessStep(data.setup || {});
+      renderAccessStep({ ...(data.setup || {}), access: data.access || null });
     } catch (err) {
       showError(error, err.message);
       submit.disabled = false;
@@ -286,6 +286,81 @@ function renderAccessStep(context) {
     }
   });
 
+  // Dominio propio: la app crea el túnel y lo deja conectado.
+  const namedInfo = context.access?.named || context.named || {};
+  const namedStatus = el('p', {
+    class: 'file-sub',
+    text: namedInfo.running
+      ? `Túnel conectado: ${namedInfo.url}`
+      : namedInfo.loggedIn
+        ? 'Cuenta de Cloudflare autorizada · túnel detenido'
+        : 'Falta autorizar tu cuenta de Cloudflare (solo la primera vez)',
+  });
+  const loginBtn = el('button', { class: 'btn', type: 'button', text: 'Iniciar sesión en Cloudflare' });
+  loginBtn.hidden = Boolean(namedInfo.loggedIn);
+  const connectBtn = el('button', { class: 'btn primary', type: 'button', text: 'Conectar mi dominio' });
+  connectBtn.hidden = !namedInfo.loggedIn;
+
+  loginBtn.addEventListener('click', async () => {
+    loginBtn.disabled = true;
+    namedStatus.className = 'file-sub';
+    namedStatus.textContent = 'Abriendo la autorización de Cloudflare…';
+    try {
+      const started = await postJson('/api/admin/tunnel/login', {});
+      if (started.login?.url) window.open(started.login.url, '_blank', 'noopener');
+      namedStatus.textContent = 'Autoriza MyCloud en Cloudflare en el navegador. Esperando…';
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const access = await getJson('/api/admin/access');
+        if (access.named?.loggedIn) {
+          namedStatus.textContent = 'Cuenta autorizada. Ya puedes conectar el dominio.';
+          loginBtn.hidden = true;
+          connectBtn.hidden = false;
+          loginBtn.disabled = false;
+          return;
+        }
+      }
+      namedStatus.textContent = 'No se completó la autorización. Vuelve a intentarlo.';
+    } catch (err) {
+      namedStatus.textContent = err.message;
+      namedStatus.className = 'file-sub access-error';
+    } finally {
+      loginBtn.disabled = false;
+    }
+  });
+
+  connectBtn.addEventListener('click', async () => {
+    connectBtn.disabled = true;
+    namedStatus.className = 'file-sub';
+    namedStatus.textContent = 'Conectando el túnel con tu dominio…';
+    try {
+      const hostname = (domainInput.value.trim() || publicInput.value.trim())
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/.*$/, '');
+      if (!hostname) throw new Error('Escribe tu dominio primero');
+      const state = await postJson('/api/admin/tunnel/connect', { hostname });
+      const url = state.url || `https://${hostname}`;
+      publicInput.value = url;
+      namedStatus.textContent = `Túnel conectado: ${url}`;
+      test.click();
+    } catch (err) {
+      namedStatus.textContent = err.message;
+      namedStatus.className = 'file-sub access-error';
+    } finally {
+      connectBtn.disabled = false;
+    }
+  });
+
+  const namedHelp = el(
+    'div',
+    { class: 'access-help' },
+    el('p', {
+      class: 'muted',
+      text: 'MyCloud crea el túnel en tu cuenta, apunta el dominio y lo deja conectado. Si ves el error 1033 de Cloudflare es que el túnel no está conectado: se arregla con estos botones.',
+    }),
+    el('div', { class: 'access-actions' }, loginBtn, connectBtn, namedStatus),
+  );
+
   const domainHelp = el('div', { class: 'access-help' });
   if (!context.cloudflared?.installed) domainHelp.append(commandRow('Instalar cloudflared', context.commands.install));
   ['Iniciar sesión en Cloudflare', 'Crear el túnel', 'Apuntar tu dominio', 'Arrancar el túnel'].forEach((label, index) => {
@@ -334,7 +409,7 @@ function renderAccessStep(context) {
         el('div', { class: 'access-actions' }, test, result),
       );
     } else if (mode.value === 'domain') {
-      block.append(domainField, publicField, domainHelp, el('div', { class: 'access-actions' }, test, result));
+      block.append(domainField, publicField, namedHelp, domainHelp, el('div', { class: 'access-actions' }, test, result));
     } else {
       block.append(
         el('p', { class: 'muted', text: 'Podrás cambiarlo cuando quieras en Administración → Acceso. Los enlaces usarán la dirección desde la que entres.' }),

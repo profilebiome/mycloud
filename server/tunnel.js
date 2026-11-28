@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -210,6 +211,8 @@ function handleLine(line) {
 /** Arranca el túnel rápido y espera a tener la URL (máx. 40 s). */
 export async function startQuickTunnel({ auto = false } = {}) {
   if (quick.child) return { ...quickTunnelState(), started: false };
+  // Solo puede haber un túnel activo a la vez.
+  stopNamedTunnel();
 
   let binary = await resolveBinary();
   if (!binary) {
@@ -327,4 +330,309 @@ export function accessCommands() {
 
 export function installCommand(platform = process.platform) {
   return accessCommands().install;
+}
+
+/* --------------------- túnel con nombre (dominio propio) ------------------- */
+
+/**
+ * Flujo con dominio propio, sin salir de la app:
+ *   1. `cloudflared tunnel login` una sola vez (abre el navegador; el usuario
+ *      autoriza su cuenta y cloudflared guarda cert.pem).
+ *   2. La app crea el túnel si no existe, crea la ruta DNS del dominio y
+ *      arranca `cloudflared tunnel run` con un config de ingress local.
+ *   3. El proceso queda vivo y se reanuda al reiniciar el servidor.
+ * No hay ningún dominio escrito en el código: siempre viene del usuario.
+ */
+
+const CF_HOME = process.env.TUNNEL_ORIGIN_CERT
+  ? path.dirname(process.env.TUNNEL_ORIGIN_CERT)
+  : path.join(process.env.USERPROFILE || process.env.HOME || os.homedir(), '.cloudflared');
+const CERT_FILE = path.join(CF_HOME, 'cert.pem');
+const TUNNEL_NAME = 'mycloud';
+
+const named = { child: null, url: '', startedAt: 0, error: '', tunnelId: '', hostname: '', tunnels: [] };
+const login = { child: null, url: '', startedAt: 0, error: '' };
+
+export function namedTunnelState() {
+  return {
+    loggedIn: fs.existsSync(CERT_FILE),
+    running: Boolean(named.child),
+    url: named.url,
+    hostname: named.hostname,
+    tunnelId: named.tunnelId,
+    name: named.name || TUNNEL_NAME,
+    tunnels: named.tunnels,
+    startedAt: named.startedAt,
+    error: named.error,
+    login: {
+      running: Boolean(login.child),
+      url: login.url,
+      error: login.error,
+    },
+  };
+}
+
+function runCf(binary, args, { timeout = 90_000 } = {}) {
+  return new Promise((resolve) => {
+    execFile(binary, args, { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
+      resolve({
+        ok: !error,
+        stdout: String(stdout || ''),
+        stderr: String(stderr || ''),
+        error: error ? error.message : '',
+      });
+    });
+  });
+}
+
+async function binaryForTunnel() {
+  let binary = await resolveBinary();
+  if (!binary) {
+    await installCloudflared();
+    binary = await resolveBinary();
+  }
+  if (!binary) throw new Error('cloudflared no está disponible');
+  return binary;
+}
+
+async function listTunnels(binary) {
+  const result = await runCf(binary, ['tunnel', 'list', '--output', 'json']);
+  if (!result.ok) return { tunnels: [], error: (result.stderr || result.error).trim() };
+  try {
+    const parsed = JSON.parse(result.stdout || '[]');
+    return { tunnels: Array.isArray(parsed) ? parsed : [], error: '' };
+  } catch {
+    return { tunnels: [], error: 'Respuesta inesperada de cloudflared' };
+  }
+}
+
+/** Abre el navegador para autorizar la cuenta de Cloudflare (una sola vez). */
+export async function startCloudflareLogin() {
+  if (fs.existsSync(CERT_FILE)) return namedTunnelState();
+  if (login.child) return namedTunnelState();
+  const binary = await binaryForTunnel();
+  login.child = null;
+  login.url = '';
+  login.error = '';
+  login.startedAt = Date.now();
+  const child = spawn(binary, ['tunnel', 'login'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  login.child = child;
+  const consume = (chunk) => {
+    const text = String(chunk);
+    const match = /https:\/\/dash\.cloudflare\.com\/argotunnel[^\s"'<>]+/.exec(text);
+    if (match && !login.url) {
+      login.url = match[0];
+      appendLog('info', 'tunel', 'Esperando la autorización de Cloudflare en el navegador');
+    }
+  };
+  child.stdout.on('data', consume);
+  child.stderr.on('data', consume);
+  child.on('error', (error) => {
+    login.error = error.message;
+    login.child = null;
+  });
+  child.on('exit', (code) => {
+    login.child = null;
+    if (!fs.existsSync(CERT_FILE)) {
+      login.error = `El inicio de sesión no se completó (código ${code})`;
+      appendLog('warn', 'tunel', login.error);
+    } else {
+      appendLog('info', 'tunel', 'Cuenta de Cloudflare autorizada');
+    }
+  });
+  return namedTunnelState();
+}
+
+export function stopNamedTunnel() {
+  const child = named.child;
+  if (child) {
+    try {
+      child.kill();
+    } catch {
+      /* ya estaba cerrado */
+    }
+  }
+  const wasRunning = Boolean(child);
+  named.child = null;
+  named.startedAt = 0;
+  named.error = '';
+  if (wasRunning) appendLog('info', 'tunel', 'Túnel con dominio detenido');
+  return namedTunnelState();
+}
+
+/**
+ * Crea (si hace falta) el túnel, la ruta DNS del dominio y arranca cloudflared.
+ * El dominio llega por parámetro: nunca está escrito en el proyecto.
+ */
+export async function connectNamedTunnel(hostname, { tunnelName = '' } = {}) {
+  const domain = String(hostname || '').trim().toLowerCase();
+  if (!domain) throw new Error('Indica el dominio que quieres usar');
+  if (!fs.existsSync(CERT_FILE)) {
+    const error = new Error('Primero hay que iniciar sesión en Cloudflare (una sola vez)');
+    error.code = 'NEED_LOGIN';
+    throw error;
+  }
+
+  stopQuickTunnel();
+  stopNamedTunnel();
+  const binary = await binaryForTunnel();
+
+  const listed = await listTunnels(binary);
+  if (listed.error) throw new Error(`Cloudflare no respondió: ${listed.error}`);
+  named.tunnels = listed.tunnels.map((item) => ({
+    id: item.id,
+    name: item.name,
+    createdAt: item.created_at || '',
+    connections: Array.isArray(item.connections) ? item.connections.length : 0,
+  }));
+
+  const wanted = String(tunnelName || '').trim();
+  const label = domain.split('.')[0];
+  let tunnel = wanted
+    ? listed.tunnels.find((item) => item.name === wanted || item.id === wanted)
+    : listed.tunnels.find((item) => item.name && label.includes(item.name.toLowerCase())) ||
+      listed.tunnels[0];
+  let created = false;
+
+  if (!tunnel) {
+    appendLog('info', 'tunel', `Creando el túnel «${TUNNEL_NAME}»`);
+    const result = await runCf(binary, ['tunnel', 'create', TUNNEL_NAME]);
+    if (!result.ok) throw new Error(`No se pudo crear el túnel: ${(result.stderr || result.error).trim()}`);
+    const again = await listTunnels(binary);
+    tunnel = again.tunnels.find((item) => item.name === TUNNEL_NAME);
+    created = true;
+    if (!tunnel) throw new Error('El túnel se creó pero no aparece en la lista');
+  }
+
+  const tunnelId = tunnel.id;
+  const credentials = path.join(CF_HOME, `${tunnelId}.json`);
+  if (!fs.existsSync(credentials)) {
+    throw new Error(`Falta el archivo de credenciales del túnel (${credentials})`);
+  }
+
+  // Si el túnel ya existía, el dominio probablemente ya tiene su ruta DNS.
+  // Solo se crea cuando el túnel es nuevo; si falla por "ya existe" se avisa.
+  let routeMessage = '';
+  if (created) {
+    appendLog('info', 'tunel', `Configurando el dominio ${domain}`);
+    const route = await runCf(binary, ['tunnel', 'route', 'dns', tunnel.name, domain]);
+    const routeOutput = `${route.stdout}\n${route.stderr}`.trim();
+    const already = /already (exists|configured)|record with that host|duplicate/i.test(routeOutput);
+    if (!route.ok && !already) {
+      throw new Error(`No se pudo crear el DNS de ${domain}: ${routeOutput}`);
+    }
+    routeMessage = already ? 'El DNS ya existía y se mantiene' : '';
+  }
+
+  const configDirectory = path.join(DATA_DIR, 'cloudflared');
+  await fsp.mkdir(configDirectory, { recursive: true });
+  const configPath = path.join(configDirectory, 'config.yml');
+  const yaml = [
+    `tunnel: ${tunnelId}`,
+    `credentials-file: ${credentials}`,
+    'ingress:',
+    `  - hostname: ${domain}`,
+    `    service: ${localTarget()}`,
+    '  - service: http_status:404',
+    '',
+  ].join('\n');
+  await fsp.writeFile(configPath, yaml, 'utf8');
+
+  const child = spawn(binary, ['--config', configPath, 'tunnel', 'run', tunnel.name || TUNNEL_NAME], {
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  named.child = child;
+  named.tunnelId = tunnelId;
+  named.name = tunnel.name || TUNNEL_NAME;
+  named.hostname = domain;
+  named.url = `https://${domain}`;
+  named.startedAt = Date.now();
+  named.error = '';
+
+  let buffer = '';
+  const consume = (chunk) => {
+    buffer += String(chunk);
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || '';
+    for (const line of lines) {
+      if (/\bERR\b|error|failed/i.test(line) && !/no error/i.test(line)) {
+        named.error = line.trim().slice(0, 300);
+      }
+    }
+  };
+  child.stdout.on('data', consume);
+  child.stderr.on('data', consume);
+  child.on('error', (error) => {
+    named.error = error.message;
+    named.child = null;
+  });
+  child.on('exit', (code) => {
+    if (named.child === child) {
+      named.child = null;
+      named.error = named.error || `cloudflared terminó (código ${code})`;
+      appendLog('warn', 'tunel', `El túnel con dominio se ha cerrado: ${named.error}`);
+    }
+  });
+
+  try {
+    setPublicAccess({ publicUrl: named.url, mode: 'domain', domain, tunnelName: named.name });
+  } catch {
+    /* el estado en memoria sigue valiendo */
+  }
+  if (routeMessage) appendLog('info', 'tunel', `${routeMessage} (${tunnel.name})`);
+  appendLog('info', 'tunel', `Túnel con dominio activo: ${domain} con «${tunnel.name}»`);
+  return namedTunnelState();
+}
+
+/** Al arrancar: si el modo es dominio propio, se intenta reconectar. */
+export async function resumeNamedTunnel() {
+  const config = tunnelConfig();
+  if (config.mode !== 'domain' || !config.domain) return null;
+  try {
+    return await connectNamedTunnel(config.domain, { tunnelName: config.tunnelName });
+  } catch (error) {
+    appendLog('warn', 'tunel', `No se pudo reconectar el dominio: ${error.message}`);
+    return null;
+  }
+}
+
+/** Estado combinado para la API de acceso. */
+export function tunnelRuntime() {
+  return {
+    quick: quickTunnelState(),
+    named: namedTunnelState(),
+    running: Boolean(quick.child) || Boolean(named.child),
+    url: named.child ? named.url : quick.url,
+  };
+}
+
+let tunnelsCache = { at: 0, list: [] };
+
+/** Lista de túneles de la cuenta (con caché corta: la UI consulta a menudo). */
+export async function refreshNamedTunnels({ force = false } = {}) {
+  if (!fs.existsSync(CERT_FILE)) {
+    named.tunnels = [];
+    return named.tunnels;
+  }
+  if (!force && Date.now() - tunnelsCache.at < 15_000) {
+    named.tunnels = tunnelsCache.list;
+    return named.tunnels;
+  }
+  try {
+    const binary = await binaryForTunnel();
+    const listed = await listTunnels(binary);
+    if (!listed.error) {
+      named.tunnels = listed.tunnels.map((item) => ({
+        id: item.id,
+        name: item.name,
+        createdAt: item.created_at || '',
+        connections: Array.isArray(item.connections) ? item.connections.length : 0,
+      }));
+      tunnelsCache = { at: Date.now(), list: named.tunnels };
+    }
+  } catch {
+    /* sin lista: se queda la anterior */
+  }
+  return named.tunnels;
 }
