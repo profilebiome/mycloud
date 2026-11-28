@@ -17,27 +17,52 @@ de actividad y actualizaciones que se instalan desde la propia app.
 
 ## Instalación en un comando
 
-Página con los comandos y botones para copiar: **<https://profilebiome.github.io/mycloud/>**
+Página oficial de descargas: **<https://mycloud.profilebio.me/>** (botones para Windows y
+Linux, comandos con botón de copiar). Esa web es estática: **no ejecuta MyCloud**, solo
+reparte el programa. Todo lo que hagas con tus archivos ocurre en tu equipo.
 
 **Windows** (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex
+irm https://mycloud.profilebio.me/install.ps1 | iex
 ```
 
 **Linux y macOS** (terminal):
+
+```bash
+curl -fsSL https://mycloud.profilebio.me/install.sh | bash
+```
+
+También sirven las URL del repositorio:
+
+```powershell
+irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex
+```
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash
 ```
 
 El instalador comprueba Node.js (en Windows intenta instalarlo con `winget` si falta),
-descarga el proyecto en `~/MyCloud` (`%USERPROFILE%\MyCloud` en Windows), lo actualiza si ya
-existía y arranca el panel en <http://127.0.0.1:8090>. Variables: `MYCLOUD_DIR` (carpeta),
-`MYCLOUD_PORT` (puerto) y `MYCLOUD_NO_START=1` (instalar sin arrancar).
+descarga el **último paquete publicado** en
+[Releases](https://github.com/profilebiome/mycloud/releases) en `~/MyCloud`
+(`%USERPROFILE%\MyCloud` en Windows), conserva `data/` si ya había una instalación y arranca
+el panel en <http://127.0.0.1:8090>. Variables: `MYCLOUD_DIR` (carpeta), `MYCLOUD_PORT`
+(puerto) y `MYCLOUD_NO_START=1` (instalar sin arrancar).
 
-> Con MyCloud ya en marcha, la página **`/instalar`** del propio servidor ofrece estos mismos
-> comandos con botón de copiar y los paquetes ZIP/tar.gz para otro equipo.
+### Descarga directa (sin comandos)
+
+| Sistema | Archivo |
+| --- | --- |
+| Windows 10/11 | [mycloud-windows.zip](https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip) |
+| Linux y macOS | [mycloud-linux.tar.gz](https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz) |
+
+Descomprime y ejecuta `iniciar.bat` (Windows) o `./iniciar.sh` (Linux y macOS). Los paquetes
+traen el programa completo; `data/` (usuarios, enlaces y registro) se crea a tu lado en el
+primer arranque.
+
+> Con MyCloud ya en marcha, la página **`/instalar`** del propio servidor es exactamente la
+> misma página que la web oficial, y `/downloads/mycloud-*` genera el paquete desde tu copia.
 
 ---
 
@@ -304,12 +329,13 @@ Variables de entorno opcionales:
 
 | Variable | Por defecto | Descripción |
 | --- | --- | --- |
-| `PORT` | `8090` | Puerto del servidor |
+| `PORT` | `8090` | Puerto del servidor (también vale `MYCLOUD_PORT`) |
 | `HOST` | `127.0.0.1` | Interfaz de escucha (`0.0.0.0` para red local) |
 | `MYCLOUD_BASE_URL` | — | Dominio público para los enlaces; tiene prioridad sobre el guardado en Administración → Acceso |
 | `MYCLOUD_NAME` | `MyCloud` | Nombre mostrado en la API |
 | `MYCLOUD_DATA_DIR` | `./data` | Carpeta de ajustes, usuarios, enlaces y registro |
 | `MYCLOUD_PASSWORD` | — | Fija/sincroniza la contraseña del usuario `admin` al arrancar |
+| `MYCLOUD_PORT` | — | Alias de `PORT` (lo usan los instaladores y `iniciar.sh`) |
 | `MYCLOUD_UPDATE_URL` | — | Manifiesto JSON de actualizaciones |
 | `MYCLOUD_UPDATE_HOURS` | `6` | Cada cuántas horas se busca una versión nueva |
 
@@ -363,6 +389,8 @@ server/
 ├── state.js      # settings.json (secreto y preferencias)
 ├── drives.js     # detección de unidades, tipos y filtrado
 ├── logs.js       # registro de actividad y problemas
+├── tunnel.js     # cloudflared: túnel rápido y dominio propio
+├── packaging.js  # paquetes ZIP/tar.gz de la app (panel y Releases)
 ├── updater.js    # comprobación, descarga e instalación de versiones
 ├── tar.js        # extractor tar.gz sin dependencias
 ├── shares.js     # enlaces compartidos y validaciones
@@ -371,11 +399,44 @@ server/
 └── config.js     # variables de entorno y rutas
 public/
 ├── index.html    # panel
+├── instalar.html # página de instalación (también es la web oficial)
 ├── login.html    # acceso / primera configuración
 ├── share.html    # página pública del enlace
 ├── css/app.css   # tema oscuro/claro
-└── js/           # app.js, login.js, share.js, reporter.js
+└── js/           # app.js, instalar.js, login.js, share.js, reporter.js
+scripts/
+├── build-site.mjs      # arma el sitio que publica GitHub Pages
+├── package.mjs         # genera los paquetes del release
+└── arreglar-dominio.mjs# diagnóstico y arreglo del DNS del dominio oficial
+.github/workflows/
+├── pages.yml     # publica mycloud.profilebio.me
+└── release.yml   # empaqueta y publica los instaladores en cada tag
+install.ps1       # instalador de Windows (un comando)
+install.sh        # instalador de Linux y macOS (un comando)
 ```
+
+## La web oficial (`mycloud.profilebio.me`)
+
+Ese dominio **no ejecuta MyCloud**: es un sitio estático con los botones de descarga. La
+página existe una sola vez, en `public/instalar.html` (la misma que sirve la app en
+`/instalar`), y `scripts/build-site.mjs` la copia al formato que espera GitHub Pages junto a
+`install.ps1` e `install.sh`.
+
+- **Publicar la web**: `.github/workflows/pages.yml` la despliega en cada cambio de
+  `public/instalar.html`, `public/js/instalar.js`, `install.ps1`, `install.sh` o del propio
+  script. También se puede ejecutar a mano desde *Actions → Publicar la web*.
+- **Publicar instaladores**: al empujar un tag `v1.2.3` (la versión debe coincidir con
+  `package.json`), `.github/workflows/release.yml` genera `mycloud-windows.zip` y
+  `mycloud-linux.tar.gz`, arranca el paquete de Linux en limpio para comprobarlo y los sube a
+  GitHub Releases. Los enlaces de la web usan `releases/latest/download/…`, así que no hay que
+  tocar el HTML al publicar una versión nueva.
+- **DNS**: `mycloud.profilebio.me` debe ser un `CNAME` a `profilebiome.github.io` en modo
+  **DNS only** (nube gris). Si el dominio devuelve el **error 1033** de Cloudflare, el registro
+  apunta a un túnel apagado: `node scripts/arreglar-dominio.mjs --check` lo diagnostica y
+  `node scripts/arreglar-dominio.mjs` lo corrige pidiendo un API token de Cloudflare (permiso
+  *Zona → DNS → Editar*). El token no se guarda en el proyecto.
+- **Local**: `node scripts/build-site.mjs dist-site` y `node scripts/package.mjs dist` generan
+  el sitio y los paquetes para revisarlos antes de publicar.
 
 ## API (resumen)
 
@@ -400,7 +461,7 @@ public/
 | `GET` `POST` | `/api/admin/cloudflared` · `/api/admin/cloudflared/install` | Estado e instalación automática de cloudflared |
 | `POST` | `/api/admin/tunnel/start` · `/api/admin/tunnel/stop` | Arrancar/parar el túnel rápido |
 | `POST` | `/api/admin/tunnel/login` · `/api/admin/tunnel/connect` | Autorizar Cloudflare y conectar el túnel del dominio propio |
-| `GET` | `/instalar` · `/downloads/mycloud-windows.zip` · `/downloads/mycloud-linux.tar.gz` | Página y paquetes de instalación |
+| `GET` | `/instalar` · `/downloads/mycloud-windows.zip` · `/downloads/mycloud-linux.tar.gz` | Página de instalación (la misma de la web oficial) y paquetes generados por este servidor |
 | `POST` | `/api/admin/maintenance` | Limpiar temporales / revisar enlaces |
 | `GET` `POST` | `/api/admin/update` · `/api/admin/update/check` · `/api/admin/update/install` | Actualizaciones |
 | `POST` | `/api/client-errors` | Errores del navegador al registro |
@@ -427,6 +488,8 @@ public/
   primera parte del dominio) y pulsa **Conectar mi dominio**. MyCloud arranca
   `cloudflared tunnel run` con tu dominio y lo deja conectado; al reiniciar el servidor lo
   reconecta solo. Si no tenías ningún túnel, se crea uno y se apunta el dominio.
+  `mycloud.profilebio.me` está **reservado** para el sitio oficial de descargas: la app
+  rechaza conectarlo a tu panel para no volver a romperlo.
 - **El dominio abre 404 en vez de MyCloud**: el túnel conectado no es el que usa ese DNS;
   elige otro túnel en la lista y vuelve a conectar.
 - **No aparece una unidad**: conéctala y pulsa *Buscar unidades* en
