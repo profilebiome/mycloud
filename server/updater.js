@@ -34,6 +34,7 @@ const SKIP_NAMES = new Set([
   'node_modules',
   '.dev',
   '.thinkrail',
+  '.oil-ui',
   '.freebuff',
   '.github',
   '.cache',

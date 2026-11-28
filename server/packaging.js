@@ -17,6 +17,7 @@ const SKIP = new Set([
   'node_modules',
   '.dev',
   '.thinkrail',
+  '.oil-ui',
   '.freebuff',
   '.github',
   '.cache',

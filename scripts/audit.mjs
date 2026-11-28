@@ -372,7 +372,7 @@ async function main() {
   });
 
   /* ------------------------------ descargas ---------------------------- */
-  await check('los paquetes de la app se generan', async () => {
+  await check('los paquetes de la app se generan y no arrastran el taller', async () => {
     for (const [route, magic] of [
       ['/downloads/mycloud-windows.zip', 'PK'],
       ['/downloads/mycloud-linux.tar.gz', '\u001f'],
@@ -382,6 +382,7 @@ async function main() {
       const buffer = Buffer.from(await response.arrayBuffer());
       assert(buffer.length > 50000, `${route} pesa ${buffer.length} bytes`);
       assert(buffer.subarray(0, 1).toString('latin1') === magic || buffer.subarray(0, 2).toString('latin1') === 'PK', `${route} no parece un paquete`);
+      assert(buffer.length < 5 * 1024 * 1024, `${route} pesa ${Math.round(buffer.length / 1024)} KB: revisa lo que se cuela en el paquete`);
     }
   });
 
