@@ -229,6 +229,12 @@ async function assertVisiblePath(target) {
   if (!(await isVisiblePath(target))) {
     throw new HttpError(403, 'Esa unidad no está disponible en MyCloud');
   }
+  // La carpeta de datos (usuarios, hashes, secreto, registro) no se sirve nunca,
+  // ni siquiera en sistemas donde convive con los archivos (p. ej. Linux, donde
+  // la única unidad visible es la raíz).
+  if (isWithin(DATA_DIR, target)) {
+    throw new HttpError(403, 'La carpeta de datos de MyCloud no es accesible desde el panel');
+  }
 }
 
 function platformLabel() {
@@ -1205,9 +1211,12 @@ async function handleAdminConnectNamed(req, res) {
   }
 
   try {
-    const state = await connectNamedTunnel(hostname, { tunnelName: String(body.tunnelName || '') });
+    const tunnelName = String(body.tunnelName || '').trim();
+    if (tunnelName && !/^[A-Za-z0-9_-]{1,64}$/.test(tunnelName)) {
+      throw new HttpError(400, 'Nombre de túnel no válido');
+    }
+    const state = await connectNamedTunnel(hostname, { tunnelName });
     appendLog('info', 'acceso', `«${actor.username}» conectó el dominio ${hostname}`);
-
     // Si Cloudflare sigue devolviendo 1033, el DNS apunta a otro túnel.
     let warning = '';
     try {
@@ -1232,6 +1241,7 @@ async function handleAdminConnectNamed(req, res) {
       });
       return;
     }
+    if (err instanceof HttpError) throw err;
     throw new HttpError(502, err.message);
   }
 }
