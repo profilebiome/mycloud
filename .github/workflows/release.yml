@@ -56,7 +56,11 @@ jobs:
           done
 
           curl -fsS http://127.0.0.1:8399/healthz
-          curl -fsS http://127.0.0.1:8399/instalar | grep -q 'MyCloud-Setup.exe'
+          # Se guarda antes de buscar: con `set -o pipefail`, `grep -q` cierra
+          # la tubería y curl termina con error 23 aunque la página sea correcta.
+          curl -fsS -o /tmp/mycloud-prueba/instalar.html http://127.0.0.1:8399/instalar
+          grep -q 'MyCloud-Setup.exe' /tmp/mycloud-prueba/instalar.html
+          grep -q 'mycloud-windows.zip' /tmp/mycloud-prueba/instalar.html
           curl -fsS -o /dev/null http://127.0.0.1:8399/favicon.svg
           pkill -f 'node server/index.js' || true
           echo 'Paquete de Linux: arranca y sirve el panel y la página de instalación.'
@@ -65,8 +69,9 @@ jobs:
         run: |
           set -euo pipefail
           unzip -l dist/mycloud-windows.zip
-          unzip -p dist/mycloud-windows.zip mycloud/iniciar.bat | grep -q 'node server\\index.js'
-          unzip -p dist/mycloud-windows.zip mycloud/iniciar.bat | grep -q $'\r'
+          unzip -p dist/mycloud-windows.zip mycloud/iniciar.bat > /tmp/iniciar.bat
+          grep -q 'node server\\index.js' /tmp/iniciar.bat
+          grep -q $'\r' /tmp/iniciar.bat
           echo 'Paquete de Windows: ZIP válido, iniciar.bat con finales de línea CRLF.'
 
       - name: Instalar NSIS
