@@ -433,8 +433,9 @@ página existe una sola vez, en `public/instalar.html` (la misma que sirve la ap
 - **DNS**: `mycloud.profilebio.me` debe ser un `CNAME` a `profilebiome.github.io` en modo
   **DNS only** (nube gris). Si el dominio devuelve el **error 1033** de Cloudflare, el registro
   apunta a un túnel apagado: `node scripts/arreglar-dominio.mjs --check` lo diagnostica y
-  `node scripts/arreglar-dominio.mjs` lo corrige pidiendo un API token de Cloudflare (permiso
-  *Zona → DNS → Editar*). El token no se guarda en el proyecto.
+  `node scripts/arreglar-dominio.mjs` lo corrige. Usa el token que `cloudflared tunnel login`
+  dejó en `~/.cloudflared/cert.pem` (lo ofrece si existe) o pide un API token de Cloudflare con
+  permiso *Zona → DNS → Editar*; el token no se guarda en el proyecto.
 - **Local**: `node scripts/build-site.mjs dist-site` y `node scripts/package.mjs dist` generan
   el sitio y los paquetes para revisarlos antes de publicar.
 

@@ -14,6 +14,9 @@
  * https://dash.cloudflare.com/profile/api-tokens → «Editar zona → DNS».
  */
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import readline from 'node:readline';
 
 const DOMAIN = 'mycloud.profilebio.me';
@@ -55,6 +58,23 @@ function ask(question, { hidden = false } = {}) {
 }
 
 /* ------------------------------- Cloudflare ------------------------------- */
+
+/**
+ * Token que `cloudflared tunnel login` dejó en este equipo
+ * (`~/.cloudflared/cert.pem`). Permite tocar el DNS de esa zona sin crear un
+ * API token a mano; si no existe, se pide uno.
+ */
+function tokenFromCloudflared() {
+  try {
+    const pem = fs.readFileSync(path.join(os.homedir(), '.cloudflared', 'cert.pem'), 'utf8');
+    const match = pem.match(/BEGIN ARGO TUNNEL TOKEN-----([\s\S]*?)-----END ARGO TUNNEL TOKEN/);
+    if (!match) return '';
+    const data = JSON.parse(Buffer.from(match[1].replace(/\s+/g, ''), 'base64').toString('utf8'));
+    return String(data.apiToken || '');
+  } catch {
+    return '';
+  }
+}
 
 async function api(token, path, init = {}) {
   const response = await fetch(`${API}${path}`, {
@@ -218,6 +238,13 @@ async function main() {
   }
 
   let token = process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
+  if (!token) {
+    const local = tokenFromCloudflared();
+    if (local) {
+      console.log('  Encontré el token que cloudflared dejó en este equipo (~/.cloudflared/cert.pem).');
+      if (assumeYes || /^s?$/i.test(await ask('  ¿Usarlo para arreglar el DNS? [S/n] '))) token = local;
+    }
+  }
   if (!token) {
     console.log('  Necesito un API token de Cloudflare con permiso «Editar zona → DNS».');
     console.log(c.dim('  Créalo en https://dash.cloudflare.com/profile/api-tokens (plantilla «Editar zona»).'));
