@@ -1,0 +1,57 @@
+name: Publicar la web
+
+# La página existe una sola vez, en `public/instalar.html` (la misma que sirve
+# la app en /instalar). Aquí se arma el sitio de mycloud.profilebio.me con
+# `scripts/build-site.mjs` y se publica en GitHub Pages.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/instalar.html'
+      - 'public/js/instalar.js'
+      - 'public/favicon.svg'
+      - 'install.ps1'
+      - 'install.sh'
+      - 'scripts/build-site.mjs'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Armar el sitio
+        run: node scripts/build-site.mjs dist-site
+
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empaquetar el sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-site
+
+      - name: Desplegar
+        id: despliegue
+        uses: actions/deploy-pages@v4

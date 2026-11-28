@@ -5,3 +5,6 @@ data/
 .env
 .DS_Store
 Thumbs.db
+dist/
+dist-site/
+dist-test/
