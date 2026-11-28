@@ -238,20 +238,17 @@ function baseUrl(req) {
 function normalizePublicUrl(raw) {
   const text = String(raw ?? '').trim();
   if (!text) return '';
-  let parsed;
-  try {
-    parsed = new URL(text);
-  } catch {
-    throw new HttpError(400, 'La URL pública no es una dirección válida (ejemplo: https://cloud.tudominio.com)');
+  // Tolerante a lo que la gente pega: «HTTPS://dominio.com/», «https://https://dominio.com».
+  const scheme = /^http:\/\//i.test(text) ? 'http' : 'https';
+  const rest = text.replace(/^(?:https?:\/\/)+/i, '').replace(/\/+$/, '');
+  const host = rest.split('/')[0];
+  if (!/^[a-z0-9.-]+(?::\d{2,5})?$/i.test(host) || !host.includes('.')) {
+    throw new HttpError(
+      400,
+      'La URL pública no es válida: escribe solo el dominio, por ejemplo https://cloud.tudominio.com',
+    );
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new HttpError(400, 'La URL pública debe empezar por http:// o https://');
-  }
-  if (parsed.pathname && parsed.pathname !== '/') {
-    throw new HttpError(400, 'La URL pública debe ser solo el dominio, sin ruta');
-  }
-  if (parsed.search || parsed.hash) throw new HttpError(400, 'La URL pública no puede llevar parámetros');
-  return parsed.origin;
+  return `${scheme}://${host.toLowerCase()}`;
 }
 
 function clientIp(req) {

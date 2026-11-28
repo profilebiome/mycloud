@@ -233,6 +233,17 @@ async function main() {
     expect(put, 200, 'access PUT');
   });
 
+  await check('la URL y el dominio se guardan canónicos', async () => {
+    const put = await request('PUT', '/api/admin/access', {
+      body: { mode: 'domain', publicUrl: 'HTTPS://Cloud.Ejemplo.com//', domain: 'https://Cloud.Ejemplo.com/' },
+    });
+    expect(put, 200, 'guardar dominio');
+    assert(put.json.publicUrl === 'https://cloud.ejemplo.com', `publicUrl: ${put.json.publicUrl}`);
+    assert(put.json.tunnel.domain === 'cloud.ejemplo.com', `domain: ${put.json.tunnel.domain}`);
+    expect(await request('PUT', '/api/admin/access', { body: { mode: 'local' } }), 200, 'volver a local');
+    return 'sin esquema duplicado ni mayúsculas';
+  });
+
   await check('usuarios: crear, cambiar y borrar', async () => {
     const created = await request('POST', '/api/admin/users', {
       body: { username: 'invitado', password: 'Invitado12345', role: 'invitado' },
