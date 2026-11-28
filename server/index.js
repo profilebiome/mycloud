@@ -1223,8 +1223,13 @@ async function handleAdminConnectNamed(req, res) {
 
     json(res, 200, { ...state, warning, access: accessInfo(req) });
   } catch (err) {
-    if (err.code === 'NEED_LOGIN') {
-      json(res, 409, { error: err.message, needLogin: true, named: namedTunnelState() });
+    if (err.code === 'NEED_LOGIN' || err.code === 'NEED_CREDENTIALS') {
+      json(res, 409, {
+        error: err.message,
+        needLogin: err.code === 'NEED_LOGIN',
+        needCredentials: err.code === 'NEED_CREDENTIALS',
+        named: namedTunnelState(),
+      });
       return;
     }
     throw new HttpError(502, err.message);

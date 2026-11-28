@@ -1769,7 +1769,7 @@ function renderAccessPanel(data) {
   });
 
   const namedTunnelSelect = el('select', { class: 'select-sm' });
-  namedTunnelSelect.append(el('option', { value: '', text: 'Automático (el túnel de tu cuenta)' }));
+  namedTunnelSelect.append(el('option', { value: '', text: 'Automático (crear o usar uno de este equipo)' }));
   (data.named?.tunnels || []).forEach((item) => {
     namedTunnelSelect.append(
       el('option', {

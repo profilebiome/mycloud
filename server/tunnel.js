@@ -488,18 +488,39 @@ export async function connectNamedTunnel(hostname, { tunnelName = '' } = {}) {
 
   const wanted = String(tunnelName || '').trim();
   const label = domain.split('.')[0];
-  let tunnel = wanted
-    ? listed.tunnels.find((item) => item.name === wanted || item.id === wanted)
-    : listed.tunnels.find((item) => item.name && label.includes(item.name.toLowerCase())) ||
-      listed.tunnels[0];
+  const hasCredentials = (item) => Boolean(item?.id && fs.existsSync(path.join(CF_HOME, `${item.id}.json`)));
+
+  let tunnel = null;
   let created = false;
 
+  if (wanted) {
+    tunnel = listed.tunnels.find((item) => item.name === wanted || item.id === wanted) || null;
+    if (tunnel && !hasCredentials(tunnel)) {
+      const error = new Error(
+        `El túnel «${tunnel.name}» no tiene credenciales en este equipo (se creó en otro sitio). ` +
+          'Elige «Automático» para crear uno aquí y apuntar tu dominio a él.',
+      );
+      error.code = 'NEED_CREDENTIALS';
+      throw error;
+    }
+  } else {
+    // Preferencia: un túnel que ya tenga credenciales en este equipo y que
+    // encaje con el dominio; si no hay ninguno, se crea uno nuevo.
+    const local = listed.tunnels.filter(hasCredentials);
+    tunnel = local.find((item) => item.name && label.includes(item.name.toLowerCase())) || local[0] || null;
+  }
+
   if (!tunnel) {
-    appendLog('info', 'tunel', `Creando el túnel «${TUNNEL_NAME}»`);
-    const result = await runCf(binary, ['tunnel', 'create', TUNNEL_NAME]);
+    const baseName = TUNNEL_NAME;
+    let name = baseName;
+    for (let attempt = 1; attempt <= 20 && listed.tunnels.some((item) => item.name === name); attempt += 1) {
+      name = `${baseName}-${attempt + 1}`;
+    }
+    appendLog('info', 'tunel', `Creando el túnel «${name}»`);
+    const result = await runCf(binary, ['tunnel', 'create', name]);
     if (!result.ok) throw new Error(`No se pudo crear el túnel: ${(result.stderr || result.error).trim()}`);
     const again = await listTunnels(binary);
-    tunnel = again.tunnels.find((item) => item.name === TUNNEL_NAME);
+    tunnel = again.tunnels.find((item) => item.name === name);
     created = true;
     if (!tunnel) throw new Error('El túnel se creó pero no aparece en la lista');
   }
@@ -515,13 +536,15 @@ export async function connectNamedTunnel(hostname, { tunnelName = '' } = {}) {
   let routeMessage = '';
   if (created) {
     appendLog('info', 'tunel', `Configurando el dominio ${domain}`);
-    const route = await runCf(binary, ['tunnel', 'route', 'dns', tunnel.name, domain]);
+    // --overwrite-dns corrige el caso típico del error 1033: el dominio ya tenía
+    // una ruta DNS apuntando a un túnel que no está conectado.
+    const route = await runCf(binary, ['tunnel', 'route', 'dns', '--overwrite-dns', tunnel.name, domain]);
     const routeOutput = `${route.stdout}\n${route.stderr}`.trim();
     const already = /already (exists|configured)|record with that host|duplicate/i.test(routeOutput);
     if (!route.ok && !already) {
       throw new Error(`No se pudo crear el DNS de ${domain}: ${routeOutput}`);
     }
-    routeMessage = already ? 'El DNS ya existía y se mantiene' : '';
+    routeMessage = already ? 'El DNS ya existía y se mantiene' : 'DNS apuntado a este túnel';
   }
 
   const configDirectory = path.join(DATA_DIR, 'cloudflared');
