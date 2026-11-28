@@ -29,7 +29,7 @@ export function findById(id) {
   return shares().find((share) => share.id === id) || null;
 }
 
-export async function createShare({ target, password, expiresInHours, maxDownloads }) {
+export async function createShare({ target, password, expiresInHours, maxDownloads, owner = null }) {
   const stats = await statPath(target);
   if (!stats) throw new HttpError(404, 'El archivo o la carpeta ya no existe');
 
@@ -49,6 +49,8 @@ export async function createShare({ target, password, expiresInHours, maxDownloa
     kind: kindFor(name, stats.isDirectory()),
     size: stats.isDirectory() ? null : stats.size,
     passwordHash: password ? hashPassword(password) : null,
+    ownerId: owner?.id || null,
+    ownerName: owner?.username || null,
     createdAt: Date.now(),
     expiresAt: Number.isFinite(hours) && hours > 0 ? Date.now() + hours * 3600 * 1000 : null,
     maxDownloads: Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : null,

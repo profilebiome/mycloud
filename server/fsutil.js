@@ -157,7 +157,7 @@ export function formatBytes(bytes) {
 
 /* --------------------------------- discos -------------------------------- */
 
-function diskUsage(root) {
+export function diskUsage(root) {
   try {
     const stats = fs.statfsSync(root);
     const total = stats.blocks * stats.bsize;
@@ -167,46 +167,6 @@ function diskUsage(root) {
     /* algunos sistemas no exponen statfs */
   }
   return { total: null, free: null };
-}
-
-export function listDrives() {
-  const drives = [];
-  if (process.platform === 'win32') {
-    for (let code = 65; code <= 90; code += 1) {
-      const letter = String.fromCharCode(code);
-      const root = `${letter}:\\`;
-      let stats;
-      try {
-        stats = fs.statSync(root);
-      } catch {
-        continue;
-      }
-      if (!stats.isDirectory()) continue;
-      drives.push({
-        name: `${letter}:`,
-        label: `Unidad ${letter}:`,
-        path: root,
-        ...diskUsage(root),
-      });
-    }
-  } else {
-    const root = path.parse(process.cwd()).root;
-    drives.push({ name: root, label: 'Sistema', path: root, ...diskUsage(root) });
-    try {
-      const home = fs.statSync(process.env.HOME || '/');
-      if (home.isDirectory()) {
-        drives.push({
-          name: 'Inicio',
-          label: 'Carpeta personal',
-          path: process.env.HOME || '/',
-          ...diskUsage(process.env.HOME || '/'),
-        });
-      }
-    } catch {
-      /* ignorado */
-    }
-  }
-  return drives;
 }
 
 export function driveOf(target) {

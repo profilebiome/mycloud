@@ -17,18 +17,11 @@ import {
 } from './config.js';
 import {
   SESSION_COOKIE,
-  adminName,
-  checkAdminPassword,
-  createSessionTicket,
   createShareTicket,
-  isConfigured,
-  isSessionValid,
+  hasEnvPassword,
   isShareTicketValid,
   loginLimiter,
-  setAdminPassword,
   shareLimiter,
-  validatePassword,
-  hasEnvPassword,
 } from './auth.js';
 import {
   HttpError,
@@ -39,13 +32,34 @@ import {
   isSamePath,
   isWithin,
   listDirectory,
-  listDrives,
   parentOf,
   respondWithFile,
   safeJoinWithin,
   sanitizeName,
   statPath,
 } from './fsutil.js';
+import {
+  ROLES,
+  allUsers,
+  can,
+  createSessionTicket,
+  createUser,
+  deleteUser,
+  findByUsername,
+  isConfigured,
+  isUsable,
+  migrateLegacyAdmin,
+  publicUser,
+  setPassword,
+  touchLogin,
+  updateUser,
+  userFromTicket,
+  usersCount,
+  validatePassword,
+  verifyUserPassword,
+} from './users.js';
+import { allDrives, isVisiblePath, visibleDrives } from './drives.js';
+import { hiddenDrives, setHiddenDrives, theme } from './state.js';
 import {
   allShares,
   checkSharePassword,
@@ -125,12 +139,17 @@ function clientIp(req) {
   return forwarded || req.socket.remoteAddress || 'desconocida';
 }
 
-function isAuthenticated(req) {
-  return isSessionValid(parseCookies(req)[SESSION_COOKIE]);
+function currentUser(req) {
+  return userFromTicket(parseCookies(req)[SESSION_COOKIE]);
 }
 
-function requireAuth(req) {
-  if (!isAuthenticated(req)) throw new HttpError(401, 'Sesión no válida');
+function requireUser(req, permission) {
+  const user = currentUser(req);
+  if (!user) throw new HttpError(401, 'Sesión no válida o caducada');
+  if (permission && !can(user, permission)) {
+    throw new HttpError(403, 'Tu usuario no tiene permiso para esta acción');
+  }
+  return user;
 }
 
 async function readJsonBody(req, limit = 100 * 1024) {
@@ -156,6 +175,17 @@ function shareCookieName(token) {
 /** Impide que una operación destructiva alcance la carpeta de datos de MyCloud. */
 function assertOutsideData(target, message) {
   if (isWithin(DATA_DIR, target) || isWithin(target, DATA_DIR)) throw new HttpError(403, message);
+}
+
+/** Ninguna ruta que no esté en una unidad visible puede tocarse. */
+async function assertVisiblePath(target) {
+  if (!(await isVisiblePath(target))) {
+    throw new HttpError(403, 'Esa unidad no está disponible en MyCloud');
+  }
+}
+
+function platformLabel() {
+  return process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : process.platform;
 }
 
 /* ------------------------------- middleware ------------------------------- */
@@ -215,69 +245,95 @@ function serveStatic(req, res, urlPath) {
 /* --------------------------------- sesión -------------------------------- */
 
 async function handleSession(req, res) {
+  const user = currentUser(req);
+  const drives = user ? await visibleDrives() : [];
   json(res, 200, {
     appName: APP_NAME,
     configured: isConfigured(),
-    authenticated: isAuthenticated(req),
-    user: { name: adminName() },
+    authenticated: Boolean(user),
+    user: user ? publicUser(user) : null,
     baseUrl: baseUrl(req),
     platform: process.platform,
+    platformLabel: platformLabel(),
+    hostname: os.hostname(),
     envManaged: hasEnvPassword(),
+    theme: theme(),
+    drives: drives.map((drive) => ({ name: drive.name, label: drive.label, path: drive.root })),
   });
 }
 
 async function handleSetup(req, res) {
-  if (isConfigured()) throw new HttpError(409, 'MyCloud ya tiene una contraseña configurada');
-  const { password } = await readJsonBody(req);
-  validatePassword(password);
-  setAdminPassword(password);
-  addCookie(res, req, SESSION_COOKIE, createSessionTicket(), SESSION_TTL_MS);
-  json(res, 201, { ok: true });
+  if (isConfigured()) throw new HttpError(409, 'MyCloud ya tiene usuarios configurados');
+  const { username, password } = await readJsonBody(req);
+  const user = createUser({ username: username || 'admin', password, role: 'admin', kind: 'fijo' });
+  addCookie(res, req, SESSION_COOKIE, createSessionTicket(user), SESSION_TTL_MS);
+  json(res, 201, { ok: true, user: publicUser(user) });
 }
 
 async function handleLogin(req, res) {
+  const body = await readJsonBody(req);
+  const username = String(body.username ?? '').trim();
+  const password = String(body.password ?? '');
   const ip = clientIp(req);
-  const limit = loginLimiter.hit(ip);
+  const limit = loginLimiter.hit(`${ip}|${username.toLowerCase()}`);
   if (!limit.allowed) {
     res.setHeader('Retry-After', String(Math.ceil(limit.retryAfter / 1000)));
     throw new HttpError(429, 'Demasiados intentos. Vuelve a probar en unos minutos.');
   }
-  if (!isConfigured()) throw new HttpError(409, 'Primero crea la contraseña de administrador');
-  const { password } = await readJsonBody(req);
-  if (!checkAdminPassword(String(password ?? ''))) {
-    throw new HttpError(401, 'Contraseña incorrecta');
+  if (!isConfigured()) throw new HttpError(409, 'Primero crea el usuario administrador');
+
+  const user = findByUsername(username);
+  if (!user || !verifyUserPassword(user, password)) {
+    throw new HttpError(401, 'Usuario o contraseña incorrectos');
   }
-  loginLimiter.reset(ip);
-  addCookie(res, req, SESSION_COOKIE, createSessionTicket(), SESSION_TTL_MS);
-  json(res, 200, { ok: true });
+  if (!isUsable(user)) {
+    throw new HttpError(403, user.active === false ? 'Esta cuenta está desactivada' : 'Esta cuenta ha caducado');
+  }
+  loginLimiter.reset(`${ip}|${username.toLowerCase()}`);
+  touchLogin(user);
+  addCookie(res, req, SESSION_COOKIE, createSessionTicket(user), SESSION_TTL_MS);
+  json(res, 200, { ok: true, user: publicUser(user) });
 }
 
 async function handleChangePassword(req, res) {
-  requireAuth(req);
+  const user = requireUser(req);
   const { current, next } = await readJsonBody(req);
-  if (!checkAdminPassword(String(current ?? ''))) throw new HttpError(401, 'La contraseña actual no es correcta');
+  if (!verifyUserPassword(user, current)) throw new HttpError(401, 'La contraseña actual no es correcta');
   validatePassword(next);
-  setAdminPassword(next);
-  addCookie(res, req, SESSION_COOKIE, createSessionTicket(), SESSION_TTL_MS);
+  const updated = setPassword(user.id, next);
+  addCookie(res, req, SESSION_COOKIE, createSessionTicket(updated), SESSION_TTL_MS);
   json(res, 200, { ok: true });
 }
 
 /* -------------------------------- archivos ------------------------------- */
 
 async function handleDrives(req, res) {
-  requireAuth(req);
+  const user = requireUser(req, 'files:read');
+  const drives = await visibleDrives();
   json(res, 200, {
-    drives: listDrives(),
-    home: os.homedir(),
+    drives: drives.map((drive) => ({
+      name: drive.name,
+      label: drive.label,
+      path: drive.root,
+      external: drive.external,
+      type: drive.type,
+      total: drive.total,
+      free: drive.free,
+    })),
+    home: drives[0]?.root || null,
     platform: process.platform,
     hostname: os.hostname(),
+    role: user.role,
   });
 }
 
 async function handleList(req, res, url) {
-  requireAuth(req);
-  const target = url.searchParams.get('path') || os.homedir();
+  requireUser(req, 'files:read');
+  const available = await visibleDrives();
+  const target = url.searchParams.get('path') || available[0]?.root;
+  if (!target) throw new HttpError(404, 'No hay ninguna unidad disponible');
   if (!path.isAbsolute(target)) throw new HttpError(400, 'La ruta debe ser absoluta');
+  await assertVisiblePath(target);
   const entries = await listDirectory(target);
   json(res, 200, {
     path: path.resolve(target),
@@ -289,10 +345,11 @@ async function handleList(req, res, url) {
 }
 
 async function handleDownload(req, res, url) {
-  requireAuth(req);
+  requireUser(req, 'files:read');
   const target = url.searchParams.get('path');
   if (!target) throw new HttpError(400, 'Falta el parámetro path');
   if (!path.isAbsolute(target)) throw new HttpError(400, 'La ruta debe ser absoluta');
+  await assertVisiblePath(target);
   const stats = await statPath(target);
   if (!stats) throw new HttpError(404, 'El archivo no existe');
   if (stats.isDirectory()) throw new HttpError(400, 'No se puede descargar una carpeta aquí');
@@ -300,10 +357,11 @@ async function handleDownload(req, res, url) {
 }
 
 async function handleRaw(req, res, url) {
-  requireAuth(req);
+  requireUser(req, 'files:read');
   const target = url.searchParams.get('path');
   if (!target) throw new HttpError(400, 'Falta el parámetro path');
   if (!path.isAbsolute(target)) throw new HttpError(400, 'La ruta debe ser absoluta');
+  await assertVisiblePath(target);
   const stats = await statPath(target);
   if (!stats || stats.isDirectory()) throw new HttpError(404, 'El archivo no existe');
   respondWithFile(req, res, target, { stats, name: path.basename(target), disposition: 'inline' });
@@ -323,10 +381,11 @@ async function uniqueTarget(dir, name, overwrite) {
 }
 
 async function handleUpload(req, res, url) {
-  requireAuth(req);
+  requireUser(req, 'files:write');
   const dir = url.searchParams.get('path');
   if (!dir) throw new HttpError(400, 'Falta la carpeta de destino');
   if (!path.isAbsolute(dir)) throw new HttpError(400, 'La ruta debe ser absoluta');
+  await assertVisiblePath(dir);
   const dirStats = await statPath(dir);
   if (!dirStats || !dirStats.isDirectory()) throw new HttpError(404, 'La carpeta de destino no existe');
 
@@ -364,10 +423,11 @@ async function handleUpload(req, res, url) {
 }
 
 async function handleMkdir(req, res) {
-  requireAuth(req);
+  requireUser(req, 'files:write');
   const { path: dir, name } = await readJsonBody(req);
   if (!dir) throw new HttpError(400, 'Falta la carpeta base');
   if (!path.isAbsolute(String(dir))) throw new HttpError(400, 'La ruta debe ser absoluta');
+  await assertVisiblePath(String(dir));
   const baseStats = await statPath(String(dir));
   if (!baseStats) throw new HttpError(404, 'La carpeta base no existe');
   if (!baseStats.isDirectory()) throw new HttpError(400, 'La ruta base no es una carpeta');
@@ -379,11 +439,12 @@ async function handleMkdir(req, res) {
 }
 
 async function handleRename(req, res) {
-  requireAuth(req);
+  requireUser(req, 'files:write');
   const { path: target, name } = await readJsonBody(req);
   if (!target) throw new HttpError(400, 'Falta la ruta');
   if (!path.isAbsolute(String(target))) throw new HttpError(400, 'La ruta debe ser absoluta');
   if (isDriveRoot(target)) throw new HttpError(400, 'No se puede renombrar una unidad completa');
+  await assertVisiblePath(String(target));
   const stats = await statPath(target);
   if (!stats) throw new HttpError(404, 'El elemento no existe');
   const safe = sanitizeName(name);
@@ -399,7 +460,7 @@ async function handleRename(req, res) {
 }
 
 async function handleDelete(req, res) {
-  requireAuth(req);
+  requireUser(req, 'files:write');
   const { paths } = await readJsonBody(req);
   if (!Array.isArray(paths) || paths.length === 0) throw new HttpError(400, 'No hay nada que eliminar');
   const deleted = [];
@@ -407,6 +468,7 @@ async function handleDelete(req, res) {
     if (typeof target !== 'string' || !path.isAbsolute(target)) continue;
     if (isDriveRoot(target)) throw new HttpError(400, 'No se puede eliminar una unidad completa');
     assertOutsideData(target, 'No se puede eliminar la carpeta de datos de MyCloud');
+    await assertVisiblePath(target);
     const stats = await statPath(target);
     if (!stats) continue;
     await fsp.rm(target, { recursive: true, force: true });
@@ -422,22 +484,24 @@ function adminShare(share, baseUrlValue) {
     ...publicShare(share, baseUrlValue),
     id: share.id,
     path: share.path,
+    ownerId: share.ownerId || null,
+    ownerName: share.ownerName || null,
   };
 }
 
 async function handleListShares(req, res) {
-  requireAuth(req);
+  requireUser(req, 'shares:read');
   const base = baseUrl(req);
   json(res, 200, { shares: allShares().map((share) => adminShare(share, base)) });
 }
 
 async function handleCreateShare(req, res) {
-  requireAuth(req);
+  const user = requireUser(req, 'shares:write');
   const body = await readJsonBody(req);
   const target = body.path;
   if (typeof target !== 'string' || !path.isAbsolute(target)) throw new HttpError(400, 'Ruta no válida');
-  // Nunca se comparte la configuración interna (contiene el secreto y los hashes).
   if (isWithin(DATA_DIR, target)) throw new HttpError(403, 'No se puede compartir la carpeta de datos de MyCloud');
+  await assertVisiblePath(target);
   if (body.password != null && String(body.password).length > 0 && String(body.password).length < 4) {
     throw new HttpError(400, 'La contraseña del enlace debe tener al menos 4 caracteres');
   }
@@ -446,12 +510,13 @@ async function handleCreateShare(req, res) {
     password: body.password ? String(body.password) : null,
     expiresInHours: body.expiresInHours,
     maxDownloads: body.maxDownloads,
+    owner: user,
   });
   json(res, 201, { share: adminShare(share, baseUrl(req)) });
 }
 
 async function handleDeleteShare(req, res, id) {
-  requireAuth(req);
+  requireUser(req, 'shares:write');
   if (!removeShare(id)) throw new HttpError(404, 'El enlace no existe');
   json(res, 200, { ok: true });
 }
@@ -461,6 +526,9 @@ async function handleDeleteShare(req, res, id) {
 async function loadShare(token) {
   const share = findByToken(token);
   if (!share) throw new HttpError(404, 'Este enlace no existe o fue eliminado');
+  if (!(await isVisiblePath(share.path))) {
+    throw new HttpError(404, 'Este enlace ya no está disponible');
+  }
   return share;
 }
 
@@ -572,6 +640,182 @@ async function streamShareFile(req, res, token, rel) {
   });
 }
 
+/* ------------------------------ administración ---------------------------- */
+
+async function handleAdminUsers(req, res) {
+  requireUser(req, 'users:manage');
+  json(res, 200, { users: allUsers().map((user) => publicUser(user)), roles: ROLES });
+}
+
+async function handleAdminCreateUser(req, res) {
+  requireUser(req, 'users:manage');
+  const body = await readJsonBody(req);
+  const user = createUser({
+    username: body.username,
+    password: body.password,
+    role: body.role || 'invitado',
+    kind: body.kind || 'fijo',
+    expiresAt: body.expiresAt,
+    name: body.name,
+  });
+  json(res, 201, { user: publicUser(user) });
+}
+
+async function handleAdminUpdateUser(req, res, id) {
+  const actor = requireUser(req, 'users:manage');
+  const body = await readJsonBody(req);
+  if (id === actor.id && body.role && body.role !== 'admin') {
+    throw new HttpError(400, 'No puedes quitarte el rol de administrador');
+  }
+  if (id === actor.id && body.active === false) {
+    throw new HttpError(400, 'No puedes desactivar tu propio usuario');
+  }
+  const user = updateUser(id, body);
+  json(res, 200, { user: publicUser(user) });
+}
+
+async function handleAdminDeleteUser(req, res, id) {
+  const actor = requireUser(req, 'users:manage');
+  if (id === actor.id) throw new HttpError(400, 'No puedes borrar tu propio usuario');
+  deleteUser(id);
+  json(res, 200, { ok: true });
+}
+
+async function handleAdminDrives(req, res) {
+  requireUser(req, 'drives:manage');
+  const drives = await allDrives({ fresh: true });
+  json(res, 200, { drives, hidden: hiddenDrives() });
+}
+
+async function handleAdminSetDrives(req, res) {
+  requireUser(req, 'drives:manage');
+  const body = await readJsonBody(req);
+  if (!Array.isArray(body.hidden)) throw new HttpError(400, 'Falta la lista de unidades ocultas');
+  const hidden = setHiddenDrives(body.hidden);
+  const drives = await allDrives({ fresh: true });
+  json(res, 200, { drives, hidden });
+}
+
+function tmpStats() {
+  const dir = path.join(DATA_DIR, 'tmp');
+  try {
+    const names = fs.readdirSync(dir);
+    let bytes = 0;
+    for (const name of names) {
+      try {
+        bytes += fs.statSync(path.join(dir, name)).size;
+      } catch {
+        /* archivo movido */
+      }
+    }
+    return { files: names.length, bytes };
+  } catch {
+    return { files: 0, bytes: 0 };
+  }
+}
+
+async function handleAdminStatus(req, res) {
+  requireUser(req, 'system:manage');
+  const drives = await allDrives();
+  const users = allUsers();
+  const shares = allShares();
+  const missingShares = shares.filter((share) => !shareState(share).exists);
+  const expiredShares = shares.filter((share) => shareState(share).expired);
+  const expiredUsers = users.filter((user) => !isUsable(user));
+  const tmp = tmpStats();
+
+  const checks = [];
+  let writable = true;
+  const probe = path.join(DATA_DIR, `.probe-${crypto.randomUUID()}`);
+  try {
+    await fsp.writeFile(probe, 'ok');
+    await fsp.rm(probe, { force: true });
+  } catch {
+    writable = false;
+  }
+  checks.push({
+    id: 'data',
+    level: writable ? 'ok' : 'error',
+    label: writable ? 'Carpeta de datos escribible' : 'No se puede escribir en la carpeta de datos',
+    detail: DATA_DIR,
+  });
+  checks.push({
+    id: 'drives',
+    level: drives.some((drive) => drive.visible) ? 'ok' : 'warn',
+    label: `${drives.filter((drive) => drive.visible).length} de ${drives.length} unidades visibles`,
+    detail: drives
+      .filter((drive) => drive.visible)
+      .map((drive) => drive.name)
+      .join(', ') || 'Ninguna unidad activa',
+  });
+  checks.push({
+    id: 'shares',
+    level: missingShares.length ? 'warn' : 'ok',
+    label: missingShares.length
+      ? `${missingShares.length} enlace(s) apuntan a archivos que ya no existen`
+      : `${shares.length} enlace(s) correctos`,
+    detail: expiredShares.length ? `${expiredShares.length} caducado(s)` : '',
+  });
+  checks.push({
+    id: 'tmp',
+    level: tmp.files ? 'warn' : 'ok',
+    label: tmp.files ? `${tmp.files} archivo(s) temporal(es) sin terminar` : 'Sin archivos temporales',
+    detail: tmp.files ? `${Math.round(tmp.bytes / 1024)} KB` : '',
+  });
+  checks.push({
+    id: 'users',
+    level: expiredUsers.length ? 'warn' : 'ok',
+    label: `${users.length} usuario(s) · ${expiredUsers.length} caducado(s) o desactivado(s)`,
+    detail: '',
+  });
+
+  const usage = driveOf(DATA_DIR);
+  json(res, 200, {
+    app: {
+      name: APP_NAME,
+      node: process.version,
+      platform: platformLabel(),
+      hostname: os.hostname(),
+      uptimeSeconds: Math.round(process.uptime()),
+      dataDir: DATA_DIR,
+      baseUrl: baseUrl(req),
+      envManaged: hasEnvPassword(),
+    },
+    counts: {
+      users: users.length,
+      admins: users.filter((user) => user.role === 'admin').length,
+      shares: shares.length,
+      missingShares: missingShares.length,
+      expiredShares: expiredShares.length,
+      expiredUsers: expiredUsers.length,
+      tmpFiles: tmp.files,
+    },
+    checks,
+    storage: usage,
+    theme: theme(),
+  });
+}
+
+async function handleAdminMaintenance(req, res) {
+  requireUser(req, 'system:manage');
+  const body = await readJsonBody(req);
+  const action = String(body.action || '');
+  if (action === 'clean-tmp') {
+    const dir = path.join(DATA_DIR, 'tmp');
+    const names = await fsp.readdir(dir).catch(() => []);
+    await Promise.all(names.map((name) => fsp.rm(path.join(dir, name), { recursive: true, force: true }).catch(() => {})));
+    json(res, 200, { ok: true, removed: names.length });
+    return;
+  }
+  if (action === 'prune-shares') {
+    const broken = allShares().filter((share) => !shareState(share).exists || shareState(share).expired);
+    for (const share of broken) removeShare(share.id);
+    json(res, 200, { ok: true, removed: broken.length });
+    return;
+  }
+  throw new HttpError(400, 'Acción de mantenimiento desconocida');
+}
+
 /* -------------------------------- despacho -------------------------------- */
 
 /**
@@ -611,6 +855,31 @@ const API_ROUTES = [
     path: /^\/api\/shares\/([A-Za-z0-9-]+)$/,
     methods: ['DELETE'],
     run: ({ req, res, params }) => handleDeleteShare(req, res, params[0]),
+  },
+
+  { path: /^\/api\/admin\/users$/, methods: ['GET'], run: ({ req, res }) => handleAdminUsers(req, res) },
+  {
+    path: /^\/api\/admin\/users$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminCreateUser(req, res),
+  },
+  {
+    path: /^\/api\/admin\/users\/([A-Za-z0-9-]+)$/,
+    methods: ['PATCH'],
+    run: ({ req, res, params }) => handleAdminUpdateUser(req, res, params[0]),
+  },
+  {
+    path: /^\/api\/admin\/users\/([A-Za-z0-9-]+)$/,
+    methods: ['DELETE'],
+    run: ({ req, res, params }) => handleAdminDeleteUser(req, res, params[0]),
+  },
+  { path: /^\/api\/admin\/drives$/, methods: ['GET'], run: ({ req, res }) => handleAdminDrives(req, res) },
+  { path: /^\/api\/admin\/drives$/, methods: ['PUT'], run: ({ req, res }) => handleAdminSetDrives(req, res) },
+  { path: /^\/api\/admin\/status$/, methods: ['GET'], run: ({ req, res }) => handleAdminStatus(req, res) },
+  {
+    path: /^\/api\/admin\/maintenance$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminMaintenance(req, res),
   },
 
   {
@@ -729,12 +998,29 @@ async function cleanTmpDir() {
   }
 }
 
+/** Con MYCLOUD_PASSWORD el usuario `admin` se sincroniza con la variable. */
+function syncEnvAdmin() {
+  if (!hasEnvPassword()) return;
+  const existing = findByUsername('admin');
+  if (!existing) {
+    createUser({ username: 'admin', password: process.env.MYCLOUD_PASSWORD, role: 'admin', kind: 'fijo' });
+    return;
+  }
+  if (!verifyUserPassword(existing, process.env.MYCLOUD_PASSWORD)) {
+    updateUser(existing.id, { password: process.env.MYCLOUD_PASSWORD, role: 'admin', kind: 'fijo', active: true });
+  }
+}
+
+migrateLegacyAdmin();
+syncEnvAdmin();
+
 server.listen(PORT, HOST, () => {
   const host = HOST === '0.0.0.0' ? 'localhost' : HOST;
   console.log(`[${APP_NAME}] escuchando en http://${host}:${PORT}`);
   console.log(`[${APP_NAME}] proceso ${process.pid}`);
   console.log(`[${APP_NAME}] datos en ${DATA_DIR}`);
-  if (!isConfigured()) console.log(`[${APP_NAME}] primera vez: abre la web y crea tu contraseña`);
+  console.log(`[${APP_NAME}] ${usersCount()} usuario(s) configurado(s)`);
+  if (!isConfigured()) console.log(`[${APP_NAME}] primera vez: abre la web y crea el usuario administrador`);
   cleanTmpDir();
 });
 
