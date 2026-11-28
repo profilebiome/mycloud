@@ -129,6 +129,16 @@ async function main() {
     assert(r.json.authenticated === false, 'no debería haber sesión');
   });
 
+  await check('la sesión trae los datos de conexión', async () => {
+    const r = await request('GET', '/api/session', { withCookie: false });
+    expect(r, 200, 'session');
+    assert(r.json.version, 'sin versión');
+    assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(r.json.localUrl || ''), `localUrl rara: ${r.json.localUrl}`);
+    assert(typeof r.json.lanEnabled === 'boolean', 'sin lanEnabled');
+    assert(Array.isArray(r.json.lanUrls), 'sin lanUrls');
+    assert(['local', 'quick', 'domain'].includes(r.json.accessMode), `accessMode raro: ${r.json.accessMode}`);
+  });
+
   await check('las rutas privadas exigen sesión (401)', async () => {
     for (const route of ['/api/drives', '/api/list?path=C%3A%5C', '/api/shares', '/api/admin/users', '/api/admin/logs']) {
       const r = await request('GET', route, { withCookie: false });
@@ -236,6 +246,63 @@ async function main() {
     expect(removed, 200, 'borrar usuario');
     const list = await request('GET', '/api/admin/users');
     assert(list.json.users.every((user) => user.id !== id), 'el usuario sigue ahí');
+  });
+
+  await check('un invitado no entra en administración (403)', async () => {
+    const created = await request('POST', '/api/admin/users', {
+      body: { username: 'invitado2', password: 'Invitado2Clave123', role: 'invitado' },
+    });
+    expect(created, 201, 'crear invitado');
+    const adminCookie = cookie;
+    const login = await request('POST', '/api/login', { body: { username: 'invitado2', password: 'Invitado2Clave123' } });
+    expect(login, 200, 'login invitado');
+    for (const route of ['/api/admin/users', '/api/admin/status', '/api/admin/logs']) {
+      const r = await request('GET', route);
+      assert(r.status === 403, `${route} respondió ${r.status} a un invitado`);
+    }
+    const network = await request('POST', '/api/admin/network', { body: { lan: false } });
+    assert(network.status === 403, `network respondió ${network.status} a un invitado`);
+    cookie = adminCookie;
+    const back = await request('POST', '/api/login', { body: { username: 'admin', password: 'ClaveAuditoria123' } });
+    expect(back, 200, 'volver a admin');
+    const list = await request('GET', '/api/admin/users');
+    const guest = list.json.users.find((user) => user.username === 'invitado2');
+    if (guest) expect(await request('DELETE', `/api/admin/users/${guest.id}`), 200, 'borrar invitado');
+  });
+
+  await check('abrir y cerrar el acceso desde la red local', async () => {
+    const open = await request('POST', '/api/admin/network', { body: { lan: true } });
+    expect(open, 200, 'activar red local');
+    assert(open.json.lan === true, 'no se activó');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const on = await request('GET', '/api/session');
+    assert(on.json.lanEnabled === true, 'la sesión no ve la red abierta');
+    assert(on.json.listenHost === '0.0.0.0', `listenHost ${on.json.listenHost}`);
+
+    const close = await request('POST', '/api/admin/network', { body: { lan: false } });
+    expect(close, 200, 'cerrar red local');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const off = await request('GET', '/api/session');
+    assert(off.json.lanEnabled === false, 'la sesión sigue viendo la red abierta');
+    assert(off.json.listenHost === '127.0.0.1', `listenHost ${off.json.listenHost}`);
+    return 'abre y cierra sin reiniciar';
+  });
+
+  await check('cambiar la contraseña propia', async () => {
+    const bad = await request('POST', '/api/password', { body: { current: 'no-es-esta', next: 'OtraClaveLarga1' } });
+    assert(bad.status >= 400, `contraseña actual incorrecta respondió ${bad.status}`);
+    const ok = await request('POST', '/api/password', { body: { current: 'ClaveAuditoria123', next: 'OtraClaveLarga1' } });
+    expect(ok, 200, 'cambiar contraseña');
+    expect(await request('POST', '/api/logout'), 200, 'logout');
+    const old = await request('POST', '/api/login', { body: { username: 'admin', password: 'ClaveAuditoria123' } });
+    assert(old.status === 401, `la contraseña vieja sigue valiendo (${old.status})`);
+    const fresh = await request('POST', '/api/login', { body: { username: 'admin', password: 'OtraClaveLarga1' } });
+    expect(fresh, 200, 'login con la nueva');
+    expect(
+      await request('POST', '/api/password', { body: { current: 'OtraClaveLarga1', next: 'ClaveAuditoria123' } }),
+      200,
+      'restaurar contraseña',
+    );
   });
 
   await check('no se puede borrar el último administrador', async () => {
