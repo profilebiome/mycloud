@@ -11,29 +11,44 @@ import { DATA_DIR, ROOT_DIR, VERSION } from './config.js';
  * Nunca se incluye `data/` ni archivos de desarrollo.
  */
 
-const SKIP = new Set(['data', '.git', 'node_modules', '.dev', '.thinkrail', '.freebuff']);
-const SKIP_FILES = [/\.log$/i];
+const SKIP = new Set([
+  'data',
+  '.git',
+  'node_modules',
+  '.dev',
+  '.thinkrail',
+  '.freebuff',
+  '.github',
+  'scripts',
+  'dist',
+  'dist-site',
+]);
+const SKIP_FILES = [/\.log$/i, /^\.env/i, /^install\.(sh|ps1)$/i];
 
 const WINDOWS_SCRIPT = `@echo off\r
 cd /d "%~dp0"\r
+if not defined PORT if defined MYCLOUD_PORT set PORT=%MYCLOUD_PORT%\r
+if not defined PORT set PORT=8090\r
 where node >nul 2>nul\r
 if errorlevel 1 (\r
   echo Necesitas Node.js 20 o superior: https://nodejs.org\r
   pause\r
   exit /b 1\r
 )\r
-echo Iniciando MyCloud... abre http://127.0.0.1:8090\r
+echo Iniciando MyCloud... abre http://127.0.0.1:%PORT%\r
 node server\\index.js\r
 pause\r
 `;
 
 const POSIX_SCRIPT = `#!/usr/bin/env bash
 cd "$(dirname "$0")" || exit 1
+PORT="${'${MYCLOUD_PORT:-${PORT:-8090}}'}"
 if ! command -v node >/dev/null 2>&1; then
   echo "Necesitas Node.js 20 o superior: https://nodejs.org"
   exit 1
 fi
-echo "Iniciando MyCloud... abre http://127.0.0.1:8090"
+echo "Iniciando MyCloud... abre http://127.0.0.1:$PORT"
+export PORT
 exec node server/index.js
 `;
 
@@ -192,32 +207,45 @@ async function prepare() {
 }
 
 export const DOWNLOADS = {
-  windows: { ext: 'zip', label: 'Windows', file: () => `mycloud-${VERSION}-windows.zip` },
-  linux: { ext: 'tar.gz', label: 'Linux / macOS', file: () => `mycloud-${VERSION}-linux.tar.gz` },
+  windows: { ext: 'zip', label: 'Windows', name: 'mycloud-windows.zip', contentType: 'application/zip' },
+  linux: { ext: 'tar.gz', label: 'Linux / macOS', name: 'mycloud-linux.tar.gz', contentType: 'application/gzip' },
 };
 
-export async function buildDownload(kind) {
+/**
+ * Construye el paquete de un sistema en memoria. Es la pieza que comparten la
+ * app (descarga desde el panel) y `scripts/package.mjs` (assets del release),
+ * para que ambos entreguen exactamente el mismo contenido.
+ */
+export async function buildPackage(kind) {
   const config = DOWNLOADS[kind];
   if (!config) return null;
+  const files = await prepare();
+  const buffer = kind === 'windows' ? buildZip(files) : buildTarGz(files);
+  return {
+    kind,
+    name: config.name,
+    buffer,
+    size: buffer.length,
+    contentType: config.contentType,
+    files: files.length,
+    version: VERSION,
+  };
+}
+
+export async function buildDownload(kind) {
   const cached = cache.get(kind);
   if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.value;
 
-  const files = await prepare();
-  const buffer = kind === 'windows' ? buildZip(files) : buildTarGz(files);
-  const name = config.file();
+  const built = await buildPackage(kind);
+  if (!built) return null;
+
   const directory = path.join(DATA_DIR, 'downloads');
   await fsp.mkdir(directory, { recursive: true });
-  const target = path.join(directory, name);
-  await fsp.writeFile(target, buffer);
+  const target = path.join(directory, built.name);
+  await fsp.writeFile(target, built.buffer);
 
-  const value = {
-    kind,
-    name,
-    path: target,
-    size: buffer.length,
-    contentType: kind === 'windows' ? 'application/zip' : 'application/gzip',
-    files: files.length,
-  };
+  const value = { ...built, path: target };
+  delete value.buffer;
   cache.set(kind, { at: Date.now(), value });
   return value;
 }
