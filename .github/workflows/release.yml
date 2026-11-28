@@ -1,0 +1,85 @@
+name: Publicar versión
+
+# Empaqueta la app con el mismo código que usa el panel (`scripts/package.mjs`)
+# y publica los assets que descarga la web:
+#   https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip
+#   https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz
+#
+# Se dispara al empujar un tag `v1.2.3` cuya versión coincida con package.json.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Comprobar que el tag coincide con package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::El tag $GITHUB_REF_NAME no coincide con la versión $version de package.json"
+            exit 1
+          fi
+
+      - name: Generar los paquetes
+        run: node scripts/package.mjs dist
+
+      - name: Probar el paquete de Linux en limpio
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/mycloud-prueba && mkdir -p /tmp/mycloud-prueba
+          tar -xzf dist/mycloud-linux.tar.gz -C /tmp/mycloud-prueba
+          cd /tmp/mycloud-prueba/mycloud
+
+          MYCLOUD_PORT=8399 ./iniciar.sh > /tmp/mycloud-prueba/servidor.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:8399/healthz && break
+            sleep 0.5
+          done
+
+          curl -fsS http://127.0.0.1:8399/healthz
+          curl -fsS http://127.0.0.1:8399/instalar | grep -q 'mycloud-windows.zip'
+          curl -fsS -o /dev/null http://127.0.0.1:8399/favicon.svg
+          pkill -f 'node server/index.js' || true
+          echo 'Paquete de Linux: arranca y sirve el panel y la página de instalación.'
+
+      - name: Comprobar el paquete de Windows
+        run: |
+          set -euo pipefail
+          unzip -l dist/mycloud-windows.zip
+          unzip -p dist/mycloud-windows.zip mycloud/iniciar.bat | grep -q 'node server\\index.js'
+          unzip -p dist/mycloud-windows.zip mycloud/iniciar.bat | grep -q $'\r'
+          echo 'Paquete de Windows: ZIP válido, iniciar.bat con finales de línea CRLF.'
+
+      - name: Publicar el release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/mycloud-windows.zip
+            dist/mycloud-linux.tar.gz
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+      - name: Guardar los paquetes (ejecución manual)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mycloud-paquetes
+          path: dist/*
+          if-no-files-found: error
