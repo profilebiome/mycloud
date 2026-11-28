@@ -1,5 +1,20 @@
 /* Página de instalación servida por MyCloud (CSP: scripts externos). */
 (function () {
+  // Cuando la sirve la propia app en /instalar se ofrece volver al panel; en la
+  // web oficial (GitHub Pages) esa ruta no existe y no se añade nada.
+  if (/^\/instalar\/?$/.test(window.location.pathname)) {
+    var brand = document.querySelector('.brand');
+    if (brand) brand.setAttribute('href', '/');
+    var actions = document.querySelector('.header-actions');
+    if (actions) {
+      var panel = document.createElement('a');
+      panel.className = 'btn btn-ghost btn-sm';
+      panel.href = '/';
+      panel.textContent = 'Abrir panel';
+      actions.insertBefore(panel, actions.firstChild);
+    }
+  }
+
   // Pestañas Windows / Linux
   var tabs = document.querySelectorAll('.install-tab');
   var panels = { win: document.getElementById('cmd-win'), nix: document.getElementById('cmd-nix') };
