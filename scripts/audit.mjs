@@ -171,6 +171,19 @@ async function main() {
     expect(await request('GET', '/share.html', { withCookie: false }), 200, 'share');
   });
 
+  await check('el panel no se queda en caché y los recursos se revalidan', async () => {
+    const page = await request('GET', '/', { withCookie: false });
+    expect(page, 200, 'panel');
+    assert(/no-store/.test(page.headers.get('cache-control') || ''), `HTML cacheable: ${page.headers.get('cache-control')}`);
+    const asset = await request('GET', '/css/app.css', { withCookie: false });
+    expect(asset, 200, 'css');
+    const etag = asset.headers.get('etag');
+    assert(etag, 'sin ETag en el CSS');
+    const again = await request('GET', '/css/app.css', { withCookie: false, headers: { 'if-none-match': etag } });
+    assert(again.status === 304, `revalidación devolvió ${again.status}`);
+    return 'html no-store · assets 304';
+  });
+
   /* ------------------------------ alta/login ---------------------------- */
   await check('el alta rechaza contraseñas cortas', async () => {
     const r = await request('POST', '/api/setup', { body: { username: 'admin', password: 'corta' } });
@@ -279,6 +292,41 @@ async function main() {
     const list = await request('GET', '/api/admin/users');
     const guest = list.json.users.find((user) => user.username === 'invitado2');
     if (guest) expect(await request('DELETE', `/api/admin/users/${guest.id}`), 200, 'borrar invitado');
+  });
+
+  await check('el panel de acceso trae lo que necesita la interfaz', async () => {
+    const r = await request('GET', '/api/admin/access');
+    expect(r, 200, 'access');
+    assert(typeof r.json.cloudflared?.installed === 'boolean', 'sin estado de cloudflared');
+    assert(typeof r.json.cloudflared?.bundled === 'boolean', 'sin dato de cloudflared incluido');
+    assert(Array.isArray(r.json.commands?.domain), 'sin comandos de dominio');
+    assert(typeof r.json.named?.loggedIn === 'boolean', 'sin estado de la cuenta de Cloudflare');
+    assert(Array.isArray(r.json.named?.tunnels), 'sin lista de túneles');
+    assert(typeof r.json.effectiveBaseUrl === 'string', 'sin URL en uso');
+    assert(r.json.cloudflared.installed === false, 'abrir la pestaña de acceso no debe descargar cloudflared');
+    return 'sin descargas inesperadas';
+  });
+
+  await check('un segundo arranque en el mismo puerto no rompe nada', async () => {
+    const { spawn } = await import('node:child_process');
+    const second = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
+      cwd: ROOT,
+      env: { ...process.env, PORT: String(PORT), MYCLOUD_DATA_DIR: DATA_DIR, MYCLOUD_OPEN: '0' },
+      stdio: 'ignore',
+    });
+    const code = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve('timeout'), 20000);
+      second.on('exit', (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
+    });
+    if (code === 'timeout') {
+      second.kill();
+      throw new Error('la segunda instancia no terminó');
+    }
+    assert(code === 0, `la segunda instancia salió con ${code}`);
+    expect(await request('GET', '/healthz', { withCookie: false }), 200, 'el primero sigue vivo');
   });
 
   await check('abrir y cerrar el acceso desde la red local', async () => {

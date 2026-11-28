@@ -26,7 +26,7 @@ en tu equipo.
 [**Descargar MyCloud-Setup.exe**](https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe)
 Doble clic, siguiente y listo. El instalador:
 
-- **trae Node.js dentro**: no hay que instalar nada más;
+- **trae Node.js y `cloudflared` dentro**: no hay que instalar nada más (ni `winget`, ni Node, ni Cloudflare);
 - **no pide permisos de administrador** (instala en tu usuario, `%LOCALAPPDATA%\Programs\MyCloud`);
 - **no abre ninguna ventana de consola**;
 - crea los accesos directos **MyCloud** (abre el panel), **Detener MyCloud** y **Desinstalar**, y
@@ -197,7 +197,7 @@ Sección **Administración** (solo administradores), con cinco pestañas:
 | --- | --- |
 | **Usuarios** | Crear, editar y borrar usuarios; contraseña, rol, tipo y caducidad |
 | **Discos** | Ver todas las unidades detectadas y activar/desactivar cuáles se muestran |
-| **Acceso** | Modo de acceso (local, túnel rápido o dominio propio), comandos de Cloudflare y prueba de la URL |
+| **Acceso** | Tres modos en tarjetas (solo aquí · túnel rápido · mi dominio), estado del túnel y de `cloudflared`, prueba de la URL y los comandos manuales plegados en «avanzado» |
 | **Sistema** | Comprobaciones, limpieza de temporales, revisión de enlaces y estado de la versión |
 | **Registro** | Actividad, avisos y errores, con filtros por nivel y búsqueda; se puede vaciar |
 
@@ -334,14 +334,16 @@ proxy que no la conserve, arranca con:
 MYCLOUD_BASE_URL=https://cloud.tudominio.com node server/index.js
 ```
 
-**Todo esto lo hace la app por ti** (no hay que ejecutar ninguno de los comandos de arriba):
+**Todo esto lo hace la app por ti** (no hay que ejecutar ninguno de los comandos de arriba),
+y con el instalador de Windows **`cloudflared` ya viene dentro**:
 
-- `cloudflared` **se descarga solo** la primera vez que eliges un túnel (sin permisos de
-  administrador ni instaladores aparte) y se reutiliza después.
+- `cloudflared` **ya está instalado** con el `.exe` (en `runtime\cloudflared.exe`). Si usas el
+  ZIP o el código, MyCloud lo **descarga solo** la primera vez que eliges un túnel, sin
+  permisos de administrador. Abrir la pestaña «Acceso» no descarga nada.
 - **Túnel rápido**: no necesita cuenta ni perfil; Cloudflare da una URL
   `…trycloudflare.com` que cambia al reiniciar. Ideal para una prueba.
-- **Tu dominio**: se conecta **con tu cuenta de Cloudflare** (autorizas una vez en el
-  navegador), MyCloud crea o reutiliza el túnel, apunta el DNS de ese subdominio y al
+- **Tu dominio**: solo hay que pulsar **Autorizar con Cloudflare** (una vez, se abre el
+  navegador) y escribir el subdominio. MyCloud crea o reutiliza el túnel, apunta el DNS y al
   reiniciar lo reconecta solo. `mycloud.profilebio.me` está reservado para la web oficial.
 - El estado y la URL activa se ven en **Administración → Acceso** y en **Mi cuenta**.
 
@@ -609,3 +611,7 @@ página existe una sola vez, en `public/instalar.html` (la misma que sirve la ap
   el ámbito y la traza.
 - **El servidor no arranca**: mira la consola o `data/mycloud.log`; el puerto 8090 puede
   estar ocupado (`PORT=8091 node server/index.js`).
+- **El acceso directo «a veces abre y a veces no»**: no debería. Con el instalador, pulsar
+  «MyCloud» siempre acaba en el panel: si ya había un servidor en el puerto, se abre el que
+  está en marcha en vez de fallar. Si algo va mal, el motivo queda anotado en
+  `data/mycloud.log` (junto a `data/logs.json`).
