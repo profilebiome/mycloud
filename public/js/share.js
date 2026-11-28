@@ -221,7 +221,14 @@ async function renderFolder(share, rel = '') {
 
 async function main() {
   const refresh = async () => {
-    const { ok, data } = await fetchInfo();
+    let info;
+    try {
+      info = await fetchInfo();
+    } catch {
+      message('Sin conexión', 'No se pudo contactar con el servidor de MyCloud. Revisa tu conexión e inténtalo de nuevo.', 'lock');
+      return;
+    }
+    const { ok, data } = info;
     if (!ok) {
       message('Enlace no disponible', data.error || 'Este enlace no existe o fue eliminado.', 'lock');
       return;

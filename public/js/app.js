@@ -20,9 +20,12 @@ const state = {
   session: null,
   view: 'files',
   path: '',
+  parent: null,
   entries: [],
   drives: [],
   shares: [],
+  hostname: '',
+  platform: '',
   sort: { key: 'name', dir: 1 },
   filter: '',
   loading: false,
@@ -263,6 +266,8 @@ async function loadDrives() {
   try {
     const data = await api('/api/drives');
     state.drives = data.drives || [];
+    state.hostname = data.hostname || '';
+    state.platform = data.platform || '';
   } catch (err) {
     toast(err.message, 'error');
     return;
@@ -293,11 +298,6 @@ function renderSidebarDrives() {
     btn.addEventListener('click', () => navigate(drive.path));
     list.append(btn);
   }
-
-  const used = $('#storage');
-  if (!state.path) {
-    used.hidden = true;
-  }
 }
 
 function updateStorage(drive) {
@@ -316,31 +316,53 @@ function updateStorage(drive) {
 
 /* -------------------------------- archivos -------------------------------- */
 
+function syncRootActions() {
+  // Sin una carpeta abierta no hay dónde crear ni subir nada.
+  const hasPath = Boolean(state.path);
+  for (const selector of ['#btn-new-folder', '#btn-upload']) {
+    const btn = $(selector);
+    btn.disabled = !hasPath;
+    if (hasPath) btn.removeAttribute('title');
+    else btn.title = 'Abre una unidad o carpeta primero';
+  }
+}
+
+function driveEntries() {
+  return state.drives.map((drive) => ({
+    name: drive.label || drive.name,
+    path: drive.path,
+    isDir: true,
+    kind: 'drive',
+    size: null,
+    mtime: null,
+    free: drive.free,
+    total: drive.total,
+  }));
+}
+
+function renderRoot() {
+  state.path = '';
+  state.parent = null;
+  state.entries = driveEntries();
+  renderCrumbs([{ name: 'Este equipo', path: '' }]);
+  updateStorage(null);
+  renderRows();
+  renderSidebarDrives();
+  syncRootActions();
+}
+
 async function loadFiles(target) {
   state.path = target || '';
   state.filter = '';
   $('#filter').value = '';
+  syncRootActions();
 
   if (state.view === 'files') {
     $('#btn-back').disabled = !state.path;
   }
 
   if (!state.path) {
-    state.parent = null;
-    state.entries = state.drives.map((drive) => ({
-      name: drive.label || drive.name,
-      path: drive.path,
-      isDir: true,
-      kind: 'drive',
-      size: null,
-      mtime: null,
-      free: drive.free,
-      total: drive.total,
-    }));
-    renderCrumbs([{ name: 'Este equipo', path: '' }]);
-    renderRows();
-    updateStorage(null);
-    renderSidebarDrives();
+    renderRoot();
     return;
   }
 
@@ -354,11 +376,13 @@ async function loadFiles(target) {
     updateStorage(data.drive);
     renderRows();
     renderSidebarDrives();
+    syncRootActions();
   } catch (err) {
     toast(err.message, 'error');
-    state.entries = [];
-    renderRows();
-    renderCrumbs([{ name: 'Este equipo', path: '' }]);
+    // La carpeta ya no existe o no se puede leer: volvemos al inicio en vez de
+    // dejar una tabla vacía apuntando a una ruta inválida.
+    renderRoot();
+    if (location.hash.replace(/^#\/?/, '') !== 'files') navigate('');
   } finally {
     setLoading(false);
   }
@@ -809,9 +833,9 @@ function renderShares() {
       );
     }
     if (share.maxDownloads) {
-      meta.append(el('span', { class: 'badge', text: `${share.downloads}/${share.maxDownloads} descargas` }));
+      meta.append(el('span', { class: 'badge', text: `${share.downloads}/${share.maxDownloads} ${shareDownloadsWord(share.downloads)}` }));
     } else {
-      meta.append(el('span', { class: 'badge off', text: `${share.downloads} descargas` }));
+      meta.append(el('span', { class: 'badge off', text: `${share.downloads} ${shareDownloadsWord(share.downloads)}` }));
     }
     info.append(meta);
     main.append(info);
@@ -835,6 +859,10 @@ function renderShares() {
     row.append(main, actions);
     list.append(row);
   }
+}
+
+function shareDownloadsWord(count) {
+  return Number(count) === 1 ? 'descarga' : 'descargas';
 }
 
 function confirmRemoveShare(share) {
@@ -868,8 +896,9 @@ function confirmRemoveShare(share) {
 
 function loadSettings() {
   $('#settings-base').textContent = state.session?.baseUrl || location.origin;
-  $('#settings-host').textContent =
-    state.session?.platform === 'win32' ? 'Windows' : state.session?.platform || 'Desconocido';
+  const platformNames = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
+  const platform = platformNames[state.platform || state.session?.platform] || state.platform || state.session?.platform || 'Desconocido';
+  $('#settings-host').textContent = state.hostname ? `${state.hostname} · ${platform}` : platform;
 }
 
 function wirePasswordForm() {
@@ -960,19 +989,25 @@ function uploadFileInChunks(file, folder, onProgress) {
   });
 }
 
+function setUploadsVisible(visible) {
+  $('#uploads').hidden = !visible;
+  document.body.classList.toggle('uploading', visible);
+}
+
 async function uploadFiles(fileList) {
   if (!ensurePathForUpload()) return;
   const files = Array.from(fileList || []).filter(Boolean);
   if (!files.length) return;
 
+  const target = state.path;
   const panel = $('#uploads');
-  panel.hidden = false;
   panel.innerHTML = '';
+  setUploadsVisible(true);
   const head = el('div', { class: 'uploads-head' });
   head.append(el('span', { text: `Subiendo ${files.length} archivo${files.length === 1 ? '' : 's'}` }));
   const closeUploads = el('button', { class: 'icon-btn', type: 'button', title: 'Ocultar', html: icon('close') });
   closeUploads.addEventListener('click', () => {
-    panel.hidden = true;
+    setUploadsVisible(false);
   });
   head.append(closeUploads);
   panel.append(head);
@@ -982,7 +1017,7 @@ async function uploadFiles(fileList) {
     const row = uploadRow(file);
     panel.append(row.node);
     try {
-      await uploadFileInChunks(file, state.path, (ratio) => row.setProgress(ratio));
+      await uploadFileInChunks(file, target, (ratio) => row.setProgress(ratio));
       row.done();
     } catch (err) {
       failed += 1;
@@ -995,10 +1030,8 @@ async function uploadFiles(fileList) {
   } else {
     toast(`${failed} archivo(s) no se pudieron subir`, 'error');
   }
-  loadFiles(state.path);
-  setTimeout(() => {
-    if (!panel.hidden) panel.hidden = true;
-  }, 5000);
+  if (state.path === target) loadFiles(target);
+  setTimeout(() => setUploadsVisible(false), 5000);
 }
 
 /* --------------------------------- eventos -------------------------------- */
@@ -1051,24 +1084,29 @@ function wireEvents() {
   wirePasswordForm();
 
   let dragDepth = 0;
+  const dragsFiles = (event) => Boolean(event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files'));
+
   window.addEventListener('dragenter', (event) => {
-    if (state.view !== 'files' || !state.path) return;
-    if (!event.dataTransfer || !Array.from(event.dataTransfer.types || []).includes('Files')) return;
+    if (state.view !== 'files' || !state.path || !dragsFiles(event)) return;
     dragDepth += 1;
     $('#drop-hint').hidden = false;
   });
+  // Evitamos siempre que el navegador abra el archivo soltado: fuera de una
+  // carpeta válida simplemente no hacemos nada.
   window.addEventListener('dragover', (event) => {
-    if (!$('#drop-hint').hidden) event.preventDefault();
+    if (dragsFiles(event)) event.preventDefault();
   });
   window.addEventListener('dragleave', () => {
     dragDepth = Math.max(0, dragDepth - 1);
     if (dragDepth === 0) $('#drop-hint').hidden = true;
   });
   window.addEventListener('drop', (event) => {
-    if ($('#drop-hint').hidden) return;
+    if (!dragsFiles(event)) return;
     event.preventDefault();
     dragDepth = 0;
+    const active = !$('#drop-hint').hidden;
     $('#drop-hint').hidden = true;
+    if (!active) return;
     uploadFiles(event.dataTransfer.files);
   });
 }

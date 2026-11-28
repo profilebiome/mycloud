@@ -91,7 +91,8 @@ export function shareState(share) {
 export function registerDownload(share) {
   share.downloads = (share.downloads || 0) + 1;
   share.lastAccessAt = Date.now();
-  store.flush();
+  // Escritura agrupada: una descarga no bloquea el bucle de eventos.
+  store.save();
 }
 
 /**

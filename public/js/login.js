@@ -34,6 +34,16 @@ function renderLogin() {
   card.innerHTML = '';
   const title = el('h2', { text: 'Iniciar sesión' });
   const subtitle = el('p', { text: 'Introduce la contraseña de administrador para acceder a tus discos.' });
+  // Campo de usuario oculto: ayuda a los gestores de contraseñas a asociar la
+  // entrada y silencia el aviso de accesibilidad del navegador.
+  const username = el('input', {
+    type: 'text',
+    name: 'username',
+    value: 'admin',
+    autocomplete: 'username',
+    hidden: true,
+    readonly: true,
+  });
   const password = el('input', {
     type: 'password',
     name: 'password',
@@ -44,7 +54,7 @@ function renderLogin() {
   const error = errorBox();
   const submit = el('button', { class: 'btn primary', type: 'submit', text: 'Entrar' });
 
-  const form = el('form', { class: 'stack' }, el('label', {}, 'Contraseña', password), error, submit);
+  const form = el('form', { class: 'stack' }, username, el('label', {}, 'Contraseña', password), error, submit);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.hidden = true;
@@ -93,12 +103,21 @@ function renderSetup() {
     minLength: 8,
     required: true,
   });
+  const username = el('input', {
+    type: 'text',
+    name: 'username',
+    value: 'admin',
+    autocomplete: 'username',
+    hidden: true,
+    readonly: true,
+  });
   const error = errorBox();
   const submit = el('button', { class: 'btn primary', type: 'submit', text: 'Crear contraseña y entrar' });
 
   const form = el(
     'form',
     { class: 'stack' },
+    username,
     el('label', {}, 'Contraseña', password),
     el('label', {}, 'Repetir contraseña', repeat),
     error,

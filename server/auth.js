@@ -9,6 +9,7 @@ const settings = new JsonStore(path.join(DATA_DIR, 'settings.json'), {
   adminHash: null,
   adminName: 'Administrador',
   secret: null,
+  authEpoch: 0,
   createdAt: null,
 });
 
@@ -71,6 +72,8 @@ export function validatePassword(password) {
 export function setAdminPassword(password) {
   settings.data.adminHash = hashPassword(password);
   settings.data.createdAt = settings.data.createdAt || Date.now();
+  // Cambiar la contraseña invalida las sesiones abiertas con la anterior.
+  settings.data.authEpoch = Number(settings.data.authEpoch || 0) + 1;
   settings.flush();
 }
 
@@ -110,12 +113,16 @@ export function checkTicket(label, value) {
 
 export const SESSION_COOKIE = 'mycloud_session';
 
+function sessionLabel() {
+  return `session:${Number(settings.data.authEpoch || 0)}`;
+}
+
 export function createSessionTicket() {
-  return makeTicket('session', SESSION_TTL_MS);
+  return makeTicket(sessionLabel(), SESSION_TTL_MS);
 }
 
 export function isSessionValid(ticket) {
-  return checkTicket('session', ticket);
+  return checkTicket(sessionLabel(), ticket);
 }
 
 export function createShareTicket(token) {

@@ -34,11 +34,12 @@ import {
   HttpError,
   breadcrumbs,
   driveOf,
+  httpErrorFrom,
   isDriveRoot,
+  isSamePath,
   isWithin,
   listDirectory,
   listDrives,
-  mimeFor,
   parentOf,
   respondWithFile,
   safeJoinWithin,
@@ -50,7 +51,6 @@ import {
   checkSharePassword,
   createShare,
   findByToken,
-  findById,
   publicShare,
   registerDownload,
   removeShare,
@@ -153,6 +153,11 @@ function shareCookieName(token) {
   return `mycloud_share_${token}`;
 }
 
+/** Impide que una operación destructiva alcance la carpeta de datos de MyCloud. */
+function assertOutsideData(target, message) {
+  if (isWithin(DATA_DIR, target) || isWithin(target, DATA_DIR)) throw new HttpError(403, message);
+}
+
 /* ------------------------------- middleware ------------------------------- */
 
 const STATIC_TYPES = {
@@ -198,7 +203,13 @@ function serveStatic(req, res, urlPath) {
     res.end();
     return;
   }
-  fs.createReadStream(full).pipe(res);
+  const stream = fs.createReadStream(full);
+  stream.on('error', (err) => {
+    console.error(`[mycloud] error sirviendo ${full}: ${err.message}`);
+    res.destroy(err);
+  });
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 }
 
 /* --------------------------------- sesión -------------------------------- */
@@ -281,6 +292,7 @@ async function handleDownload(req, res, url) {
   requireAuth(req);
   const target = url.searchParams.get('path');
   if (!target) throw new HttpError(400, 'Falta el parámetro path');
+  if (!path.isAbsolute(target)) throw new HttpError(400, 'La ruta debe ser absoluta');
   const stats = await statPath(target);
   if (!stats) throw new HttpError(404, 'El archivo no existe');
   if (stats.isDirectory()) throw new HttpError(400, 'No se puede descargar una carpeta aquí');
@@ -291,6 +303,7 @@ async function handleRaw(req, res, url) {
   requireAuth(req);
   const target = url.searchParams.get('path');
   if (!target) throw new HttpError(400, 'Falta el parámetro path');
+  if (!path.isAbsolute(target)) throw new HttpError(400, 'La ruta debe ser absoluta');
   const stats = await statPath(target);
   if (!stats || stats.isDirectory()) throw new HttpError(404, 'El archivo no existe');
   respondWithFile(req, res, target, { stats, name: path.basename(target), disposition: 'inline' });
@@ -313,6 +326,7 @@ async function handleUpload(req, res, url) {
   requireAuth(req);
   const dir = url.searchParams.get('path');
   if (!dir) throw new HttpError(400, 'Falta la carpeta de destino');
+  if (!path.isAbsolute(dir)) throw new HttpError(400, 'La ruta debe ser absoluta');
   const dirStats = await statPath(dir);
   if (!dirStats || !dirStats.isDirectory()) throw new HttpError(404, 'La carpeta de destino no existe');
 
@@ -320,15 +334,25 @@ async function handleUpload(req, res, url) {
   const name = sanitizeName(rawName);
   const overwrite = url.searchParams.get('overwrite') === '1';
   const { filePath, finalName } = await uniqueTarget(dir, name, overwrite);
+  if (overwrite) {
+    const existing = await statPath(filePath);
+    if (existing && existing.isDirectory()) throw new HttpError(409, `«${finalName}» es una carpeta`);
+  }
 
   const tmp = path.join(DATA_DIR, 'tmp', `upload-${crypto.randomUUID()}`);
   try {
     await pipeline(req, fs.createWriteStream(tmp));
-    await fsp.rename(tmp, filePath);
+    try {
+      await fsp.rename(tmp, filePath);
+    } catch (err) {
+      // Renombrar entre discos distintos (C: → D:) no es posible: copiamos.
+      if (err.code !== 'EXDEV') throw err;
+      await fsp.copyFile(tmp, filePath);
+      await fsp.rm(tmp, { force: true }).catch(() => {});
+    }
   } catch (err) {
     await fsp.rm(tmp, { force: true }).catch(() => {});
-    if (err instanceof HttpError) throw err;
-    throw new HttpError(500, `No se pudo guardar el archivo: ${err.message}`);
+    throw err;
   }
 
   const stats = await statPath(filePath);
@@ -343,8 +367,12 @@ async function handleMkdir(req, res) {
   requireAuth(req);
   const { path: dir, name } = await readJsonBody(req);
   if (!dir) throw new HttpError(400, 'Falta la carpeta base');
+  if (!path.isAbsolute(String(dir))) throw new HttpError(400, 'La ruta debe ser absoluta');
+  const baseStats = await statPath(String(dir));
+  if (!baseStats) throw new HttpError(404, 'La carpeta base no existe');
+  if (!baseStats.isDirectory()) throw new HttpError(400, 'La ruta base no es una carpeta');
   const safe = sanitizeName(name);
-  const target = path.join(dir, safe);
+  const target = path.join(String(dir), safe);
   if (await statPath(target)) throw new HttpError(409, 'Ya existe un elemento con ese nombre');
   await fsp.mkdir(target);
   json(res, 201, { name: safe, path: target });
@@ -354,15 +382,19 @@ async function handleRename(req, res) {
   requireAuth(req);
   const { path: target, name } = await readJsonBody(req);
   if (!target) throw new HttpError(400, 'Falta la ruta');
+  if (!path.isAbsolute(String(target))) throw new HttpError(400, 'La ruta debe ser absoluta');
   if (isDriveRoot(target)) throw new HttpError(400, 'No se puede renombrar una unidad completa');
   const stats = await statPath(target);
   if (!stats) throw new HttpError(404, 'El elemento no existe');
   const safe = sanitizeName(name);
-  const next = path.join(path.dirname(path.resolve(target)), safe);
-  if (next !== path.resolve(target) && (await statPath(next))) {
+  const resolved = path.resolve(target);
+  const next = path.join(path.dirname(resolved), safe);
+  assertOutsideData(next, 'No se puede mover nada a la carpeta de datos de MyCloud');
+  assertOutsideData(resolved, 'No se puede renombrar la carpeta de datos de MyCloud');
+  if (!isSamePath(next, resolved) && (await statPath(next))) {
     throw new HttpError(409, 'Ya existe un elemento con ese nombre');
   }
-  await fsp.rename(target, next);
+  await fsp.rename(resolved, next);
   json(res, 200, { name: safe, path: next });
 }
 
@@ -374,6 +406,7 @@ async function handleDelete(req, res) {
   for (const target of paths) {
     if (typeof target !== 'string' || !path.isAbsolute(target)) continue;
     if (isDriveRoot(target)) throw new HttpError(400, 'No se puede eliminar una unidad completa');
+    assertOutsideData(target, 'No se puede eliminar la carpeta de datos de MyCloud');
     const stats = await statPath(target);
     if (!stats) continue;
     await fsp.rm(target, { recursive: true, force: true });
@@ -403,6 +436,8 @@ async function handleCreateShare(req, res) {
   const body = await readJsonBody(req);
   const target = body.path;
   if (typeof target !== 'string' || !path.isAbsolute(target)) throw new HttpError(400, 'Ruta no válida');
+  // Nunca se comparte la configuración interna (contiene el secreto y los hashes).
+  if (isWithin(DATA_DIR, target)) throw new HttpError(403, 'No se puede compartir la carpeta de datos de MyCloud');
   if (body.password != null && String(body.password).length > 0 && String(body.password).length < 4) {
     throw new HttpError(400, 'La contraseña del enlace debe tener al menos 4 caracteres');
   }
@@ -530,11 +565,75 @@ async function streamShareFile(req, res, token, rel) {
   if (!stats) throw new HttpError(404, 'El archivo no existe');
   if (stats.isDirectory()) throw new HttpError(400, 'Esa ruta es una carpeta');
 
-  registerDownload(share);
-  respondWithFile(req, res, target, { stats, name: path.basename(target) });
+  respondWithFile(req, res, target, {
+    stats,
+    name: path.basename(target),
+    onStream: () => registerDownload(share),
+  });
 }
 
 /* -------------------------------- despacho -------------------------------- */
+
+/**
+ * Tabla de rutas de la API. Una sola definición da el despacho y el 405 con
+ * cabecera Allow, sin listas de rutas duplicadas que se desincronicen.
+ */
+const API_ROUTES = [
+  { path: /^\/api\/session$/, methods: ['GET'], run: ({ req, res }) => handleSession(req, res) },
+  { path: /^\/api\/setup$/, methods: ['POST'], run: ({ req, res }) => handleSetup(req, res) },
+  { path: /^\/api\/login$/, methods: ['POST'], run: ({ req, res }) => handleLogin(req, res) },
+  {
+    path: /^\/api\/logout$/,
+    methods: ['POST'],
+    run: ({ req, res }) => {
+      clearCookie(res, req, SESSION_COOKIE);
+      json(res, 200, { ok: true });
+    },
+  },
+  { path: /^\/api\/password$/, methods: ['POST'], run: ({ req, res }) => handleChangePassword(req, res) },
+
+  { path: /^\/api\/drives$/, methods: ['GET'], run: ({ req, res }) => handleDrives(req, res) },
+  { path: /^\/api\/list$/, methods: ['GET'], run: ({ req, res, url }) => handleList(req, res, url) },
+  {
+    path: /^\/api\/download$/,
+    methods: ['GET', 'HEAD'],
+    run: ({ req, res, url }) => handleDownload(req, res, url),
+  },
+  { path: /^\/api\/raw$/, methods: ['GET', 'HEAD'], run: ({ req, res, url }) => handleRaw(req, res, url) },
+  { path: /^\/api\/upload$/, methods: ['POST'], run: ({ req, res, url }) => handleUpload(req, res, url) },
+  { path: /^\/api\/mkdir$/, methods: ['POST'], run: ({ req, res }) => handleMkdir(req, res) },
+  { path: /^\/api\/rename$/, methods: ['POST'], run: ({ req, res }) => handleRename(req, res) },
+  { path: /^\/api\/delete$/, methods: ['POST'], run: ({ req, res }) => handleDelete(req, res) },
+
+  { path: /^\/api\/shares$/, methods: ['GET'], run: ({ req, res }) => handleListShares(req, res) },
+  { path: /^\/api\/shares$/, methods: ['POST'], run: ({ req, res }) => handleCreateShare(req, res) },
+  {
+    path: /^\/api\/shares\/([A-Za-z0-9-]+)$/,
+    methods: ['DELETE'],
+    run: ({ req, res, params }) => handleDeleteShare(req, res, params[0]),
+  },
+
+  {
+    path: /^\/api\/public\/([A-Za-z0-9_-]+)$/,
+    methods: ['GET'],
+    run: ({ req, res, params }) => handlePublicInfo(req, res, params[0]),
+  },
+  {
+    path: /^\/api\/public\/([A-Za-z0-9_-]+)\/unlock$/,
+    methods: ['POST'],
+    run: ({ req, res, params }) => handleUnlock(req, res, params[0]),
+  },
+  {
+    path: /^\/api\/public\/([A-Za-z0-9_-]+)\/list$/,
+    methods: ['GET'],
+    run: ({ req, res, url, params }) => handleShareListing(req, res, params[0], url),
+  },
+  {
+    path: /^\/api\/public\/([A-Za-z0-9_-]+)\/download$/,
+    methods: ['GET', 'HEAD'],
+    run: ({ req, res, url, params }) => handleShareDownloadByRel(req, res, params[0], url),
+  },
+];
 
 async function handleRequest(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -554,42 +653,21 @@ async function handleRequest(req, res) {
     return;
   }
 
-  if (route === '/api/session' && method === 'GET') return handleSession(req, res);
-  if (route === '/api/setup' && method === 'POST') return handleSetup(req, res);
-  if (route === '/api/login' && method === 'POST') return handleLogin(req, res);
-  if (route === '/api/logout' && method === 'POST') {
-    clearCookie(res, req, SESSION_COOKIE);
-    return json(res, 200, { ok: true });
+  let allowedMethods = null;
+  for (const entry of API_ROUTES) {
+    const match = entry.path.exec(route);
+    if (!match) continue;
+    allowedMethods = allowedMethods ? [...new Set([...allowedMethods, ...entry.methods])] : entry.methods;
+    if (!entry.methods.includes(method)) continue;
+    return entry.run({ req, res, url, params: match.slice(1) });
   }
-  if (route === '/api/password' && method === 'POST') return handleChangePassword(req, res);
 
-  if (route === '/api/drives' && method === 'GET') return handleDrives(req, res);
-  if (route === '/api/list' && method === 'GET') return handleList(req, res, url);
-  if (route === '/api/download' && (method === 'GET' || method === 'HEAD')) return handleDownload(req, res, url);
-  if (route === '/api/raw' && (method === 'GET' || method === 'HEAD')) return handleRaw(req, res, url);
-  if (route === '/api/upload' && method === 'POST') return handleUpload(req, res, url);
-  if (route === '/api/mkdir' && method === 'POST') return handleMkdir(req, res);
-  if (route === '/api/rename' && method === 'POST') return handleRename(req, res);
-  if (route === '/api/delete' && method === 'POST') return handleDelete(req, res);
-
-  if (route === '/api/shares' && method === 'GET') return handleListShares(req, res);
-  if (route === '/api/shares' && method === 'POST') return handleCreateShare(req, res);
-
-  const adminShareMatch = /^\/api\/shares\/([A-Za-z0-9-]+)$/.exec(route);
-  if (adminShareMatch && method === 'DELETE') return handleDeleteShare(req, res, adminShareMatch[1]);
-
-  const publicInfoMatch = /^\/api\/public\/([A-Za-z0-9_-]+)$/.exec(route);
-  if (publicInfoMatch && method === 'GET') return handlePublicInfo(req, res, publicInfoMatch[1]);
-
-  const unlockMatch = /^\/api\/public\/([A-Za-z0-9_-]+)\/unlock$/.exec(route);
-  if (unlockMatch && method === 'POST') return handleUnlock(req, res, unlockMatch[1]);
-
-  const listMatch = /^\/api\/public\/([A-Za-z0-9_-]+)\/list$/.exec(route);
-  if (listMatch && method === 'GET') return handleShareListing(req, res, listMatch[1], url);
-
-  const publicDownloadMatch = /^\/api\/public\/([A-Za-z0-9_-]+)\/download$/.exec(route);
-  if (publicDownloadMatch && (method === 'GET' || method === 'HEAD')) {
-    return handleShareDownloadByRel(req, res, publicDownloadMatch[1], url);
+  if (route.startsWith('/api/')) {
+    if (allowedMethods) {
+      res.setHeader('Allow', allowedMethods.join(', '));
+      throw new HttpError(405, 'Método no permitido');
+    }
+    throw new HttpError(404, 'Ruta de API desconocida');
   }
 
   const sharePageMatch = /^\/s\/([A-Za-z0-9_-]+)\/?$/.exec(route);
@@ -599,8 +677,6 @@ async function handleRequest(req, res) {
   if (sharePrettyDownload && (method === 'GET' || method === 'HEAD')) {
     return streamShareFile(req, res, sharePrettyDownload[1], url.searchParams.get('path') || '');
   }
-
-  if (route.startsWith('/api/')) throw new HttpError(404, 'Ruta de API desconocida');
 
   if (method === 'GET' || method === 'HEAD') {
     if (route === '/favicon.ico') {
@@ -616,13 +692,16 @@ async function handleRequest(req, res) {
 
 const server = http.createServer((req, res) => {
   handleRequest(req, res).catch((err) => {
-    const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+    // Los errores del sistema de archivos se traducen a 4xx con un mensaje
+    // entendible; solo lo realmente inesperado se registra como 500.
+    const httpErr = err instanceof HttpError ? err : httpErrorFrom(err);
+    const status = Number.isInteger(httpErr.status) && httpErr.status >= 400 && httpErr.status < 600 ? httpErr.status : 500;
     if (status >= 500) console.error('[mycloud]', err);
-    if (res.headersSent) {
+    if (res.headersSent || res.writableEnded) {
       res.destroy();
       return;
     }
-    const message = status < 500 && err?.message ? err.message : 'Error interno del servidor';
+    const message = status < 500 && httpErr.message ? httpErr.message : 'Error interno del servidor';
     const isApi = String(req.url || '').startsWith('/api/');
     if (isApi) {
       json(res, status, { error: message });
@@ -633,8 +712,22 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.headersTimeout = 0;
-server.requestTimeout = 0;
+// El servidor escucha en local (o tras un túnel): cortamos cabeceras lentas,
+// pero dejamos tiempo de sobra para subir archivos grandes.
+server.headersTimeout = 30_000;
+server.requestTimeout = 30 * 60_000;
+
+/* ------------------------------- arranque -------------------------------- */
+
+async function cleanTmpDir() {
+  const dir = path.join(DATA_DIR, 'tmp');
+  try {
+    const names = await fsp.readdir(dir);
+    await Promise.all(names.map((name) => fsp.rm(path.join(dir, name), { recursive: true, force: true }).catch(() => {})));
+  } catch {
+    /* la carpeta se crea en config.js; si falla, no es crítico */
+  }
+}
 
 server.listen(PORT, HOST, () => {
   const host = HOST === '0.0.0.0' ? 'localhost' : HOST;
@@ -642,6 +735,7 @@ server.listen(PORT, HOST, () => {
   console.log(`[${APP_NAME}] proceso ${process.pid}`);
   console.log(`[${APP_NAME}] datos en ${DATA_DIR}`);
   if (!isConfigured()) console.log(`[${APP_NAME}] primera vez: abre la web y crea tu contraseña`);
+  cleanTmpDir();
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

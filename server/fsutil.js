@@ -9,6 +9,35 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * Traduce los errores del sistema de archivos a respuestas HTTP con sentido,
+ * para que un fallo esperable (no existe, sin permisos, disco lleno) no acabe
+ * como un 500 con traza en el log.
+ */
+const FS_ERRORS = {
+  ENOENT: [404, 'El elemento ya no existe en el disco'],
+  ENOTDIR: [400, 'La ruta indicada no es una carpeta'],
+  EISDIR: [400, 'La ruta indicada es una carpeta'],
+  EEXIST: [409, 'Ya existe un elemento con ese nombre'],
+  EACCES: [403, 'Sin permisos para acceder a este elemento'],
+  EPERM: [403, 'La operación no está permitida por el sistema'],
+  EINVAL: [400, 'Ruta o nombre no válido'],
+  ENAMETOOLONG: [400, 'El nombre es demasiado largo'],
+  ENOSPC: [507, 'No queda espacio libre en el disco'],
+  EROFS: [403, 'El disco es de solo lectura'],
+  EBUSY: [409, 'El elemento está en uso por otro proceso'],
+  EMFILE: [503, 'El servidor tiene demasiados archivos abiertos'],
+  ENFILE: [503, 'El servidor tiene demasiados archivos abiertos'],
+  EIO: [500, 'Error de lectura/escritura en el disco'],
+};
+
+export function httpErrorFrom(err, fallbackMessage = 'Error interno del servidor') {
+  if (err instanceof HttpError) return err;
+  const mapped = FS_ERRORS[err?.code];
+  if (mapped) return new HttpError(mapped[0], mapped[1]);
+  return new HttpError(500, fallbackMessage);
+}
+
 const MIME = {
   txt: 'text/plain; charset=utf-8',
   md: 'text/markdown; charset=utf-8',
@@ -208,6 +237,14 @@ export function isDriveRoot(target) {
   return path.parse(path.resolve(target)).root === path.resolve(target);
 }
 
+/** ¿Son la misma ruta? En Windows y macOS sin distinguir mayúsculas. */
+export function isSamePath(a, b) {
+  const left = path.resolve(a);
+  const right = path.resolve(b);
+  if (process.platform === 'linux') return left === right;
+  return left.toLowerCase() === right.toLowerCase();
+}
+
 export function parentOf(target) {
   const resolved = path.resolve(target);
   if (isDriveRoot(resolved)) return null;
@@ -304,12 +341,20 @@ function contentDisposition(type, name) {
   return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-export function respondWithFile(req, res, filePath, { stats, name, disposition = 'attachment' }) {
+/** Tipos que pueden ejecutar código si el navegador los abre en línea. */
+const UNSAFE_INLINE = new Set(['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml']);
+
+export function respondWithFile(req, res, filePath, { stats, name, disposition = 'attachment', onStream }) {
   const total = stats.size;
   const fileName = name || path.basename(filePath);
+  const mime = mimeFor(fileName);
+  // Un HTML/SVG servido en línea dentro del panel podría ejecutar scripts con
+  // la sesión del administrador, así que esos tipos siempre se descargan.
+  const finalDisposition =
+    disposition === 'inline' && UNSAFE_INLINE.has(mime.split(';')[0].trim()) ? 'attachment' : disposition;
 
-  res.setHeader('Content-Type', mimeFor(fileName));
-  res.setHeader('Content-Disposition', contentDisposition(disposition, fileName));
+  res.setHeader('Content-Type', mime);
+  res.setHeader('Content-Disposition', contentDisposition(finalDisposition, fileName));
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Last-Modified', stats.mtime.toUTCString());
   res.setHeader('ETag', `W/"${total.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}"`);
@@ -352,6 +397,7 @@ export function respondWithFile(req, res, filePath, { stats, name, disposition =
   }
 
   const stream = fs.createReadStream(filePath, { start, end });
+  if (onStream) stream.once('end', onStream);
   stream.on('error', (err) => {
     console.error(`[mycloud] error leyendo ${filePath}: ${err.message}`);
     res.destroy(err);
