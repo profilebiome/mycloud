@@ -98,6 +98,70 @@ import {
   shareState,
 } from './shares.js';
 
+/* --------------------------------- arranque ------------------------------- */
+
+// El instalador de Windows arranca este archivo con un ejecutable sin ventana
+// de consola: si stdout no existe, un console.log no debe tumbar el servidor.
+for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
+  const original = console[method].bind(console);
+  console[method] = (...args) => {
+    try {
+      original(...args);
+    } catch {
+      /* sin consola: el registro está en data/logs.json */
+    }
+  };
+}
+
+const CLI_FLAGS = new Set(process.argv.slice(2));
+
+/** Archivo con el PID del servidor: permite pararlo sin abrir una consola. */
+const PID_FILE = path.join(DATA_DIR, 'server.pid');
+
+function readPidFile() {
+  try {
+    const data = JSON.parse(fs.readFileSync(PID_FILE, 'utf8'));
+    return data && Number(data.pid) > 0 ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ¿El servidor apuntado por el pidfile sigue siendo el nuestro? */
+async function stopTargetAlive(info) {
+  try {
+    const response = await fetch(`http://${info.host || '127.0.0.1'}:${info.port}/healthz`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    const body = await response.json();
+    return response.ok && Number(body.pid) === Number(info.pid);
+  } catch {
+    return false;
+  }
+}
+
+if (CLI_FLAGS.has('--stop')) {
+  const info = readPidFile();
+  if (!info) {
+    console.log(`[${APP_NAME}] no hay ningún servidor en marcha (falta ${PID_FILE})`);
+    process.exit(1);
+  }
+  if (!(await stopTargetAlive(info))) {
+    fs.rmSync(PID_FILE, { force: true });
+    console.log(`[${APP_NAME}] el servidor ya no estaba en marcha; he borrado ${PID_FILE}`);
+    process.exit(1);
+  }
+  try {
+    process.kill(info.pid);
+    fs.rmSync(PID_FILE, { force: true });
+    console.log(`[${APP_NAME}] servidor detenido (pid ${info.pid})`);
+    process.exit(0);
+  } catch (error) {
+    console.log(`[${APP_NAME}] no se pudo detener el servidor ${info.pid}: ${error.message}`);
+    process.exit(1);
+  }
+}
+
 /* --------------------------------- helpers -------------------------------- */
 
 function json(res, status, body, headers = {}) {
@@ -1480,7 +1544,7 @@ async function handleRequest(req, res) {
   const method = req.method || 'GET';
 
   if (route === '/healthz') {
-    json(res, 200, { ok: true, app: APP_NAME });
+    json(res, 200, { ok: true, app: APP_NAME, pid: process.pid });
     return;
   }
 
@@ -1602,9 +1666,17 @@ server.listen(PORT, HOST, () => {
   console.log('  Deja esta ventana abierta; Ctrl+C para detenerlo.');
   console.log('');
 
-  // Primera vez: el panel se abre solo (MYCLOUD_OPEN=0 lo desactiva, =1 lo fuerza).
-  const shouldOpen = process.env.MYCLOUD_OPEN === '1' || (firstRun && process.env.MYCLOUD_OPEN !== '0');
+  // Primera vez: el panel se abre solo. `--open` lo fuerza (lanzador del
+  // instalador), MYCLOUD_OPEN=0 lo desactiva.
+  const shouldOpen =
+    CLI_FLAGS.has('--open') || process.env.MYCLOUD_OPEN === '1' || (firstRun && process.env.MYCLOUD_OPEN !== '0');
   if (shouldOpen) setTimeout(() => openInBrowser(panelUrl), 800).unref();
+
+  try {
+    fs.writeFileSync(PID_FILE, JSON.stringify({ pid: process.pid, port: PORT, host: localHost, startedAt: Date.now() }));
+  } catch {
+    /* sin pidfile solo se pierde la orden de parar desde el acceso directo */
+  }
 
   appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en ${panelUrl}`);
   cleanTmpDir();
@@ -1633,3 +1705,12 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     setTimeout(() => process.exit(0), 2000).unref();
   });
 }
+
+process.on('exit', () => {
+  try {
+    const info = readPidFile();
+    if (info && Number(info.pid) === process.pid) fs.rmSync(PID_FILE, { force: true });
+  } catch {
+    /* ya no está */
+  }
+});

@@ -8,3 +8,4 @@ Thumbs.db
 dist/
 dist-site/
 dist-test/
+.cache/
