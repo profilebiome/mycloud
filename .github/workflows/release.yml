@@ -77,6 +77,42 @@ jobs:
       - name: Generar el instalador de Windows (.exe)
         run: node scripts/build-installer.mjs
 
+      # SmartScreen solo deja de avisar con el .exe firmado. Si el repositorio
+      # tiene los secretos WINDOWS_CERT_PFX (base64 del .pfx) y
+      # WINDOWS_CERT_PASSWORD, se firma aquí; si no, el paso se salta.
+      - name: ¿Hay certificado de firma?
+        id: cert
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+        run: |
+          if [ -n "$WINDOWS_CERT_PFX" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo '::notice::Sin WINDOWS_CERT_PFX: el instalador se publica sin firmar.'
+          fi
+
+      - name: Firmar el instalador
+        if: steps.cert.outputs.ready == 'true'
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          sudo apt-get install -y osslsigncode
+          echo "$WINDOWS_CERT_PFX" | base64 -d > /tmp/mycloud.pfx
+          osslsigncode sign \
+            -pkcs12 /tmp/mycloud.pfx \
+            -pass "$WINDOWS_CERT_PASSWORD" \
+            -n "MyCloud" \
+            -i "https://mycloud.profilebio.me/" \
+            -h sha256 \
+            -ts "http://timestamp.digicert.com" \
+            -in dist/MyCloud-Setup.exe \
+            -out dist/MyCloud-Setup-signed.exe
+          mv dist/MyCloud-Setup-signed.exe dist/MyCloud-Setup.exe
+          osslsigncode verify dist/MyCloud-Setup.exe
+          rm -f /tmp/mycloud.pfx
+
       - name: Comprobar el instalador
         run: |
           node -e '
