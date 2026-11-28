@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import { DATA_DIR, HOST, PORT } from './config.js';
+import { DATA_DIR, HOST, PORT, ROOT_DIR } from './config.js';
 import { appendLog } from './logs.js';
 import { setPublicAccess, tunnelConfig } from './state.js';
 
@@ -73,6 +73,21 @@ export function managedBinaryExists() {
   return Boolean(target.path && fs.existsSync(target.path));
 }
 
+/**
+ * cloudflared que instala el instalador de Windows junto a la app
+ * (`runtime\cloudflared.exe`), para no depender de winget ni de la red.
+ */
+export function bundledBinaryPath() {
+  const names = process.platform === 'win32' ? ['cloudflared.exe'] : ['cloudflared'];
+  for (const folder of ['runtime', 'bin', '']) {
+    for (const name of names) {
+      const candidate = path.join(ROOT_DIR, folder, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return '';
+}
+
 function runVersion(binary) {
   return new Promise((resolve) => {
     execFile(binary, ['--version'], { timeout: 8000, windowsHide: true }, (error, stdout) => {
@@ -87,6 +102,8 @@ function runVersion(binary) {
 
 /** Ruta del binario a usar: el gestionado si existe, si no el del sistema. */
 export async function resolveBinary() {
+  const bundled = bundledBinaryPath();
+  if (bundled) return bundled;
   if (managedBinaryExists()) return binaryTarget().path;
   const version = await runVersion('cloudflared');
   return version ? 'cloudflared' : null;
@@ -96,14 +113,26 @@ export async function cloudflaredStatus() {
   if (versionCache.value && Date.now() - versionCache.at < CACHE_MS && install.status !== 'downloading') {
     return { ...versionCache.value, install: installState() };
   }
+  const bundled = bundledBinaryPath();
   const managed = managedBinaryExists();
-  const version = managed ? await runVersion(binaryTarget().path) : await runVersion('cloudflared');
+  const version = bundled
+    ? await runVersion(bundled)
+    : managed
+      ? await runVersion(binaryTarget().path)
+      : await runVersion('cloudflared');
   const value = {
     installed: Boolean(version),
     managed,
-    source: managed ? 'descargado por MyCloud' : version ? 'sistema' : '',
+    bundled: Boolean(bundled),
+    source: bundled
+      ? 'incluido con MyCloud'
+      : managed
+        ? 'descargado por MyCloud'
+        : version
+          ? 'sistema'
+          : '',
     version: version || '',
-    path: managed ? binaryTarget().path : version ? 'cloudflared' : '',
+    path: bundled || (managed ? binaryTarget().path : version ? 'cloudflared' : ''),
     supported: binaryTarget().supported,
     platform: binaryTarget().platform,
   };
@@ -660,7 +689,13 @@ export async function refreshNamedTunnels({ force = false } = {}) {
     return named.tunnels;
   }
   try {
-    const binary = await binaryForTunnel();
+    // Solo se listan túneles si cloudflared ya está: abrir la pestaña de acceso
+    // no debe descargar 50 MB por su cuenta.
+    const binary = await resolveBinary();
+    if (!binary) {
+      named.tunnels = [];
+      return named.tunnels;
+    }
     const listed = await listTunnels(binary);
     if (!listed.error) {
       named.tunnels = listed.tunnels.map((item) => ({

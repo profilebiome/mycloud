@@ -83,7 +83,7 @@ Section "MyCloud" SecMain
   File /r "${STAGE}\app\*.*"
 
   SetOutPath "$INSTDIR\runtime"
-  File "/oname=${APPEXE}" "${STAGE}\runtime\${APPEXE}"
+  File /r "${STAGE}\runtime\*.*"
 
   SetOutPath "$INSTDIR"
   File "/oname=MyCloud.ico" "${STAGE}\MyCloud.ico"

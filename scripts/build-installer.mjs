@@ -33,6 +33,10 @@ const NODE_VERSION = (process.env.MYCLOUD_NODE_VERSION || '24.22.3').replace(/^v
 const NODE_ZIP = `node-v${NODE_VERSION}-win-x64.zip`;
 const NODE_URL = `https://nodejs.org/dist/v${NODE_VERSION}/${NODE_ZIP}`;
 
+// cloudflared viaja dentro del instalador: el usuario no instala nada ni usa winget.
+const CLOUDFLARED_FILE = 'cloudflared-windows-amd64.exe';
+const CLOUDFLARED_URL = `https://github.com/cloudflare/cloudflared/releases/latest/download/${CLOUDFLARED_FILE}`;
+
 const APP_FILES = ['server', 'public', 'package.json', 'README.md'];
 
 function log(message) {
@@ -162,6 +166,18 @@ async function main() {
   await extractNodeExe(zipPath, exe);
   makeWindowless(exe);
 
+  log('preparando cloudflared (túnel de Cloudflare)...');
+  const cloudflaredZip = path.join(CACHE, CLOUDFLARED_FILE);
+  if (!fs.existsSync(cloudflaredZip)) await download(CLOUDFLARED_URL, cloudflaredZip);
+  const cloudflaredSize = fs.statSync(cloudflaredZip).size;
+  const head = Buffer.alloc(2);
+  const descriptor = fs.openSync(cloudflaredZip, 'r');
+  fs.readSync(descriptor, head, 0, 2, 0);
+  fs.closeSync(descriptor);
+  if (head.toString('latin1') !== 'MZ') throw new Error('cloudflared descargado no es un ejecutable de Windows');
+  fs.copyFileSync(cloudflaredZip, path.join(runtime, 'cloudflared.exe'));
+  log(`cloudflared.exe incluido (${(cloudflaredSize / 1048576).toFixed(1)} MB)`);
+
   fs.copyFileSync(path.join(ROOT, 'installer', 'MyCloud.ico'), path.join(STAGE, 'MyCloud.ico'));
 
   log('compilando el instalador con NSIS...');
@@ -185,8 +201,8 @@ async function main() {
     throw new Error(`makensis falló: ${details || error.message}`);
   }
 
-  const size = fs.statSync(OUT_EXE).size;
-  log(`listo: ${show(OUT_EXE)} (${(size / 1024 / 1024).toFixed(1)} MB)`);
+  const installerSize = fs.statSync(OUT_EXE).size;
+  log(`listo: ${show(OUT_EXE)} (${(installerSize / 1024 / 1024).toFixed(1)} MB, con Node y cloudflared)`);
 }
 
 await main();
