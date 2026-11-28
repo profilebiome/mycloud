@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import https from 'node:https';
 
 import {
   APP_NAME,
@@ -64,7 +66,18 @@ import { allDrives, isVisiblePath, visibleDrives } from './drives.js';
 import { hiddenDrives, publicUrl, setHiddenDrives, setPublicAccess, theme, tunnelConfig } from './state.js';
 import { appendLog, clearLogs, listLogs, logSummary, scopes as logScopes } from './logs.js';
 import { checkUpdate, installUpdate, startUpdateChecks, updateState } from './updater.js';
-import { accessCommands, cloudflaredStatus, localTarget } from './tunnel.js';
+import {
+  accessCommands,
+  cloudflaredStatus,
+  installCloudflared,
+  installProgress,
+  localTarget,
+  quickTunnelState,
+  resumeQuickTunnel,
+  startQuickTunnel,
+  stopQuickTunnel,
+} from './tunnel.js';
+import { DOWNLOADS, buildDownload } from './packaging.js';
 import {
   allShares,
   checkSharePassword,
@@ -305,6 +318,7 @@ async function setupInfo() {
     commands: accessCommands(),
     publicUrl: publicUrl(),
     envBaseUrl: Boolean(PUBLIC_BASE_URL),
+    tunnel: quickTunnelState(),
   };
 }
 
@@ -337,6 +351,7 @@ function accessInfo(req) {
     tunnel: tunnelConfig(),
     localTarget: localTarget(),
     commands: accessCommands(),
+    runtime: quickTunnelState(),
   };
 }
 
@@ -976,6 +991,8 @@ async function handleAdminSetAccess(req, res) {
   }
 
   const saved = setPublicAccess({ publicUrl: url, mode, domain, quickUrl });
+  // Si se deja de usar el túnel rápido, no se queda abierto en segundo plano.
+  if (mode !== 'quick') stopQuickTunnel();
   appendLog(
     'info',
     'acceso',
@@ -990,33 +1007,174 @@ async function handleAdminTestAccess(req, res) {
   const body = await readJsonBody(req).catch(() => ({}));
   const target = normalizePublicUrl(body.publicUrl || '') || publicUrl() || baseUrl(req);
   const started = Date.now();
-  try {
-    const response = await fetch(`${target}/healthz`, {
-      signal: AbortSignal.timeout(8000),
-      headers: { 'cache-control': 'no-cache' },
-    });
-    let data = null;
+
+  const probe = async (url) => {
     try {
-      data = await response.json();
-    } catch {
-      data = null;
+      const response = await fetch(`${url}/healthz`, {
+        signal: AbortSignal.timeout(8000),
+        headers: { 'cache-control': 'no-cache' },
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+      return { ok: response.ok && Boolean(data?.ok), status: response.status, app: data?.app || '' };
+    } catch (err) {
+      return { ok: false, status: 0, error: err.cause?.code || err.message };
     }
-    json(res, 200, {
-      ok: response.ok && Boolean(data?.ok),
-      status: response.status,
-      ms: Date.now() - started,
-      url: target,
-      app: data?.app || '',
-    });
-  } catch (err) {
-    json(res, 200, {
-      ok: false,
-      status: 0,
-      ms: Date.now() - started,
-      url: target,
-      error: err.message,
-    });
+  };
+
+  const result = await probe(target);
+  if (!result.ok && result.status === 0) {
+    // Un túnel recién creado puede tardar en resolver por el DNS del equipo,
+    // aunque el dominio ya exista en internet. Se distinguen los casos.
+    let parsed = null;
+    try {
+      parsed = new URL(target);
+    } catch {
+      parsed = null;
+    }
+    const hostname = parsed?.hostname || '';
+    if (hostname && !/^(localhost|127\.|\[?::1)/.test(hostname)) {
+      let addresses = [];
+      try {
+        const resolver = new dns.Resolver({ timeout: 4000, tries: 1 });
+        resolver.setServers(['1.1.1.1', '8.8.8.8']);
+        addresses = await resolver.resolve4(hostname);
+      } catch {
+        addresses = [];
+      }
+      if (addresses.length) {
+        // Se comprueba por IP (con SNI y Host correctos) para no depender del DNS local.
+        const direct = parsed.protocol === 'https:' ? await probeByAddress(parsed, addresses[0]) : { ok: false };
+        result.dns = 'local-only';
+        if (direct.ok) {
+          result.ok = true;
+          result.status = direct.status;
+          result.app = direct.app || '';
+          result.byAddress = addresses[0];
+          result.hint =
+            'Túnel funcionando (comprobado por IP). El DNS de este equipo aún no resuelve el dominio: los demás equipos deberían entrar sin problema; aquí puede tardar un par de minutos.';
+        } else {
+          result.hint =
+            'El dominio ya existe en internet, pero el DNS de este equipo todavía no lo resuelve. Suele tardar un par de minutos: vuelve a probar en un momento.';
+        }
+      } else {
+        result.dns = 'missing';
+        result.hint =
+          'Cloudflare todavía no ha publicado el dominio (suele tardar unos segundos). Si sigue así, el túnel puede no estar conectado.';
+      }
+    } else {
+      const local = await probe(localTarget());
+      result.dns = 'local';
+      result.hint = local.ok
+        ? 'El servidor local responde, pero la URL pública no.'
+        : 'El servidor local tampoco responde en ese momento.';
+    }
   }
+
+  json(res, 200, { ...result, ms: Date.now() - started, url: target });
+}
+
+/** Pide /healthz a una IP concreta conservando Host y SNI del dominio. */
+function probeByAddress(parsed, address) {
+  return new Promise((resolve) => {
+    const request = https.request(
+      {
+        host: address,
+        servername: parsed.hostname,
+        port: parsed.port || 443,
+        path: '/healthz',
+        method: 'GET',
+        timeout: 8000,
+        family: address.includes(':') ? 6 : 4,
+        headers: { Host: parsed.hostname, 'cache-control': 'no-cache', accept: 'application/json' },
+      },
+      (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => {
+          body += chunk;
+        });
+        response.on('end', () => {
+          let ok = false;
+          let app = '';
+          try {
+            const data = JSON.parse(body);
+            ok = response.statusCode === 200 && Boolean(data.ok);
+            app = data.app || '';
+          } catch {
+            ok = false;
+          }
+          resolve({ ok, status: response.statusCode || 0, app });
+        });
+      },
+    );
+    request.on('timeout', () => request.destroy(new Error('timeout')));
+    request.on('error', (error) => resolve({ ok: false, status: 0, error: error.code || error.message }));
+    request.end();
+  });
+}
+
+/* --------------------------- cloudflared y túnel --------------------------- */
+
+async function handleAdminCloudflared(req, res) {
+  requireUser(req, 'system:manage');
+  json(res, 200, { ...(await cloudflaredStatus()), install: installProgress() });
+}
+
+async function handleAdminInstallCloudflared(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  const status = await cloudflaredStatus();
+  if (status.installed) {
+    json(res, 200, { ...status, install: installProgress() });
+    return;
+  }
+  appendLog('info', 'tunel', `«${actor.username}» pidió instalar cloudflared`);
+  // La descarga son decenas de MB: se lanza y la interfaz consulta el progreso.
+  installCloudflared().catch(() => {});
+  json(res, 202, { installing: true, install: installProgress() });
+}
+
+async function handleAdminStartTunnel(req, res) {
+  requireUser(req, 'system:manage');
+  try {
+    const state = await startQuickTunnel();
+    json(res, 200, { ...state, publicUrl: publicUrl(), access: accessInfo(req) });
+  } catch (err) {
+    throw new HttpError(502, err.message);
+  }
+}
+
+async function handleAdminStopTunnel(req, res) {
+  requireUser(req, 'system:manage');
+  const state = stopQuickTunnel();
+  json(res, 200, { ...state, access: accessInfo(req) });
+}
+
+/* -------------------------- descargas de la app --------------------------- */
+
+async function handleDownloadApp(req, res, kind) {
+  let file;
+  try {
+    file = await buildDownload(kind);
+  } catch (err) {
+    appendLog('error', 'descargas', `No se pudo preparar la descarga: ${err.message}`);
+    throw new HttpError(500, 'No se pudo preparar la descarga');
+  }
+  if (!file) throw new HttpError(404, 'Descarga no disponible');
+  res.setHeader('Content-Type', file.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${file.name}"`);
+  res.setHeader('Content-Length', String(file.size));
+  res.setHeader('Cache-Control', 'no-store');
+  res.writeHead(200);
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  fs.createReadStream(file.path).pipe(res);
 }
 
 /* ---------------------------- actualizaciones ----------------------------- */
@@ -1115,6 +1273,36 @@ const API_ROUTES = [
     methods: ['POST'],
     run: ({ req, res }) => handleAdminTestAccess(req, res),
   },
+  {
+    path: /^\/api\/admin\/cloudflared$/,
+    methods: ['GET'],
+    run: ({ req, res }) => handleAdminCloudflared(req, res),
+  },
+  {
+    path: /^\/api\/admin\/cloudflared\/install$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminInstallCloudflared(req, res),
+  },
+  {
+    path: /^\/api\/admin\/tunnel\/start$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminStartTunnel(req, res),
+  },
+  {
+    path: /^\/api\/admin\/tunnel\/stop$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminStopTunnel(req, res),
+  },
+  {
+    path: /^\/downloads\/mycloud-windows\.zip$/,
+    methods: ['GET', 'HEAD'],
+    run: ({ req, res }) => handleDownloadApp(req, res, 'windows'),
+  },
+  {
+    path: /^\/downloads\/mycloud-linux\.tar\.gz$/,
+    methods: ['GET', 'HEAD'],
+    run: ({ req, res }) => handleDownloadApp(req, res, 'linux'),
+  },
   { path: /^\/api\/admin\/update$/, methods: ['GET'], run: ({ req, res }) => handleAdminUpdate(req, res) },
   {
     path: /^\/api\/admin\/update\/check$/,
@@ -1187,6 +1375,10 @@ async function handleRequest(req, res) {
 
   const sharePageMatch = /^\/s\/([A-Za-z0-9_-]+)\/?$/.exec(route);
   if (sharePageMatch && method === 'GET') return serveStatic(req, res, '/share.html');
+
+  if ((method === 'GET' || method === 'HEAD') && (route === '/instalar' || route === '/instalar/')) {
+    return serveStatic(req, res, '/instalar.html');
+  }
 
   const sharePrettyDownload = /^\/s\/([A-Za-z0-9_-]+)\/download$/.exec(route);
   if (sharePrettyDownload && (method === 'GET' || method === 'HEAD')) {
@@ -1276,6 +1468,8 @@ server.listen(PORT, HOST, () => {
   appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en http://${host}:${PORT}`);
   cleanTmpDir();
   startUpdateChecks();
+  // Si el acceso configurado es el túnel rápido, se reanuda solo.
+  resumeQuickTunnel().catch(() => {});
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

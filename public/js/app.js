@@ -1582,6 +1582,57 @@ async function loadAdminAccess() {
   }
 }
 
+async function runAutoTunnel(button, statusNode, urlInput) {
+  button.disabled = true;
+  statusNode.className = 'file-sub';
+  statusNode.textContent = 'Comprobando cloudflared…';
+  try {
+    let cloudflared = await api('/api/admin/cloudflared');
+    if (!cloudflared.installed) {
+      await api('/api/admin/cloudflared/install', { method: 'POST' });
+      for (let attempt = 0; attempt < 240; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        cloudflared = await api('/api/admin/cloudflared');
+        if (cloudflared.installed) break;
+        const state = cloudflared.install || {};
+        if (state.status === 'error') throw new Error(state.error || 'No se pudo instalar cloudflared');
+        const pct = Math.round((state.progress || 0) * 100);
+        statusNode.textContent =
+          state.status === 'downloading' ? `Descargando cloudflared… ${pct}%` : 'Instalando cloudflared…';
+      }
+    }
+    if (!cloudflared.installed) throw new Error('cloudflared no ha quedado instalado');
+
+    statusNode.textContent = 'Arrancando el túnel… (unos segundos)';
+    const started = await api('/api/admin/tunnel/start', { method: 'POST' });
+    const url = started.publicUrl || started.url || '';
+    if (url && urlInput) urlInput.value = url;
+    statusNode.textContent = url ? `Túnel activo: ${url}` : 'Túnel arrancado';
+
+    // Se comprueba con paciencia: Cloudflare tarda unos segundos en publicar el dominio.
+    if (url) {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const outcome = await api('/api/admin/access/test', { method: 'POST', body: { publicUrl: url } });
+        if (outcome.ok) {
+          statusNode.className = 'file-sub access-ok';
+          statusNode.textContent = `Túnel activo: ${url} · ${outcome.hint || 'responde correctamente'}`;
+          break;
+        }
+        statusNode.textContent = `Túnel activo: ${url} · esperando a que responda (${attempt + 1}/10)`;
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+    }
+    toast('Túnel rápido activo', 'ok');
+    loadAdminAccess();
+  } catch (err) {
+    statusNode.textContent = err.message;
+    statusNode.className = 'file-sub access-error';
+    toast(err.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderAccessPanel(data) {
   const box = $('#access-panel');
   box.innerHTML = '';
@@ -1590,6 +1641,7 @@ function renderAccessPanel(data) {
   const rows = [
     ['URL en uso', data.effectiveBaseUrl],
     ['Modo', ACCESS_MODE_LABEL[data.tunnel?.mode] || 'Solo en este equipo o red local'],
+    ['Túnel', data.runtime?.running ? `activo · ${data.runtime.url || 'arrancando'}` : 'detenido'],
     ['cloudflared', data.cloudflared?.installed ? `instalado (${data.cloudflared.version})` : 'no instalado'],
   ];
   for (const [key, value] of rows) {
@@ -1613,14 +1665,39 @@ function renderAccessPanel(data) {
   const publicField = field('URL pública', publicInput, 'Solo el dominio, sin ruta. Es la que aparece en los enlaces compartidos.');
   const domainField = field('Tu dominio', domainInput, 'El dominio que vas a apuntar con Cloudflare');
 
+  const tunnelStatus = el('p', {
+    class: 'file-sub',
+    text: data.runtime?.running ? `Túnel activo: ${data.runtime.url}` : '',
+  });
+  const autoBtn = el('button', { class: 'btn primary', type: 'button', text: 'Instalar y arrancar túnel' });
+  autoBtn.addEventListener('click', () => runAutoTunnel(autoBtn, tunnelStatus, publicInput));
+  const stopBtn = el('button', { class: 'btn', type: 'button', text: 'Detener túnel' });
+  stopBtn.hidden = !data.runtime?.running;
+  stopBtn.addEventListener('click', async () => {
+    stopBtn.disabled = true;
+    try {
+      await api('/api/admin/tunnel/stop', { method: 'POST' });
+      toast('Túnel detenido', 'ok');
+      loadAdminAccess();
+    } catch (err) {
+      toast(err.message, 'error');
+      stopBtn.disabled = false;
+    }
+  });
+
+  const manual = el('details', { class: 'manual' }, el('summary', { text: 'Prefiero hacerlo a mano' }));
+  if (!data.cloudflared?.installed) manual.append(commandBlock('Instalar cloudflared', data.commands.install));
+  manual.append(commandBlock('Levantar el túnel', data.commands.quick));
+
   const quickHelp = el(
     'div',
     { class: 'access-help' },
-    el('p', { class: 'muted', text: 'Abre una terminal, ejecuta el comando y copia la URL https://…trycloudflare.com que imprime.' }),
-    data.cloudflared?.installed
-      ? el('div', {})
-      : commandBlock('Instalar cloudflared', data.commands.install),
-    commandBlock('Levantar el túnel', data.commands.quick),
+    el('p', {
+      class: 'muted',
+      text: 'MyCloud descarga cloudflared (sin permisos de administrador) y arranca el túnel: solo hay que pulsar el botón.',
+    }),
+    el('div', { class: 'access-actions' }, autoBtn, stopBtn, tunnelStatus),
+    manual,
   );
 
   const domainHelp = el('div', { class: 'access-help' });
@@ -1642,7 +1719,7 @@ function renderAccessPanel(data) {
       });
       result.textContent = outcome.ok
         ? `Responde correctamente (${outcome.status} · ${outcome.ms} ms): ${outcome.url}`
-        : `No responde todavía: ${outcome.error || `HTTP ${outcome.status}`}`;
+        : outcome.hint || `No responde todavía: ${outcome.error || `HTTP ${outcome.status}`}`;
       result.className = outcome.ok ? 'file-sub access-ok' : 'file-sub access-error';
     } catch (err) {
       result.textContent = err.message;

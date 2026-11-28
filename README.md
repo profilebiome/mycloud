@@ -62,25 +62,44 @@ npm run dev
 
 No hace falta editar código ni variables para publicarlo:
 
-1. Entra como administrador y abre **Administración → Acceso**.
+1. Entra como administrador y abre **Administración → Acceso** (o elige el modo en el
+   asistente de primer uso, segundo paso).
 2. Elige el modo:
 
 | Modo | Qué hace |
 | --- | --- |
 | **Solo en este equipo / red local** | Sin internet. Los enlaces usan la dirección desde la que entres |
-| **Túnel rápido de Cloudflare** | URL temporal `https://…trycloudflare.com` para probar desde fuera |
-| **Mi dominio con Cloudflare** | URL fija (por ejemplo `https://cloud.tudominio.com`) para los enlaces |
+| **Túnel rápido de Cloudflare** | MyCloud descarga `cloudflared`, arranca el túnel y rellena la URL `https://…trycloudflare.com` por ti |
+| **Mi dominio con Cloudflare** | URL fija (por ejemplo `https://cloud.tudominio.com`) para los enlaces; los comandos se generan con tu dominio y tu puerto |
 
-3. Copia los comandos que muestra la tarjeta y ejecútalos en una terminal (instalan
-   `cloudflared`, crean el túnel y apuntan tu dominio). Son los comandos reales, con
-   tu puerto y tu dominio ya puestos.
-4. Pulsa **Probar URL**: el servidor pide `/healthz` a esa dirección y te dice si
-   responde (con código y milisegundos) o el error.
+3. **Túnel rápido**: pulsa **Instalar y arrancar túnel**. No hace falta terminal ni
+   permisos de administrador: el binario oficial se descarga a `data/bin`, se arranca
+   el túnel y la URL pública se guarda sola (se comprueba con una petición real a
+   `/healthz`). Si el DNS de tu equipo aún no resuelve el dominio recién creado, el
+   aviso lo explica y la comprobación se hace por IP.
+4. **Dominio propio**: copia los comandos de la tarjeta (el primero, `cloudflared tunnel
+   login`, es un inicio de sesión en el navegador que solo se hace una vez), escribe tu
+   dominio y pulsa **Probar URL**.
 5. **Guardar acceso**. Desde ese momento los enlaces compartidos se generan con ese
    dominio y la sesión lo muestra como URL actual.
 
+> El túnel rápido se reanuda solo al reiniciar el servidor y **la URL cambia** en cada
+> arranque: los enlaces ya compartidos con la URL anterior dejan de funcionar. Para
+> enlaces permanentes usa un dominio propio.
+>
 > Si prefieres fijarlo por entorno, `MYCLOUD_BASE_URL` tiene prioridad sobre lo
 > guardado y la app lo indica en esa misma tarjeta.
+
+### Instalar MyCloud en otro equipo
+
+Con el servidor en marcha, abre **`/instalar`** (por ejemplo <http://127.0.0.1:8090/instalar>).
+Es una página pública de MyCloud con descargas directas generadas por el propio servidor:
+
+- **Windows**: `mycloud-<versión>-windows.zip` (incluye `iniciar.bat`).
+- **Linux / macOS**: `mycloud-<versión>-linux.tar.gz` (incluye `iniciar.sh`).
+
+Solo hace falta Node.js 20+; no se incluye `data/` ni nada de tu configuración. La
+misma página enlaza a los instaladores oficiales de `cloudflared` para Windows y Linux.
 
 Los pasos manuales de Cloudflare (túnel con nombre, DNS, proxy inverso) están en
 [Verlo desde cualquier parte del mundo](#verlo-desde-cualquier-parte-del-mundo).
@@ -351,7 +370,10 @@ public/
 | `GET` | `/api/admin/status` | Diagnóstico del servidor |
 | `GET` `DELETE` | `/api/admin/logs` | Registro de actividad |
 | `GET` `PUT` | `/api/admin/access` | Acceso público: URL, modo y comandos de Cloudflare |
-| `POST` | `/api/admin/access/test` | Comprobar que la URL pública responde |
+| `POST` | `/api/admin/access/test` | Comprobar que la URL pública responde (y diagnóstico de DNS) |
+| `GET` `POST` | `/api/admin/cloudflared` · `/api/admin/cloudflared/install` | Estado e instalación automática de cloudflared |
+| `POST` | `/api/admin/tunnel/start` · `/api/admin/tunnel/stop` | Arrancar/parar el túnel rápido |
+| `GET` | `/instalar` · `/downloads/mycloud-windows.zip` · `/downloads/mycloud-linux.tar.gz` | Página y paquetes de instalación |
 | `POST` | `/api/admin/maintenance` | Limpiar temporales / revisar enlaces |
 | `GET` `POST` | `/api/admin/update` · `/api/admin/update/check` · `/api/admin/update/install` | Actualizaciones |
 | `POST` | `/api/client-errors` | Errores del navegador al registro |

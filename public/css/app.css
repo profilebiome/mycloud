@@ -2561,3 +2561,19 @@ body.uploading .toasts {
 .cmd-row .btn {
   flex: none;
 }
+
+/* --- instalación del túnel y descargas --- */
+details.manual {
+  margin-top: 4px;
+}
+
+details.manual summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+details.manual[open] summary {
+  margin-bottom: 8px;
+}

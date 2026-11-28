@@ -242,13 +242,49 @@ function renderAccessStep(context) {
     return el('div', { class: 'cmd-item' }, el('span', { class: 'cmd-label', text: label }), el('div', { class: 'cmd-row' }, code, copy));
   };
 
-  const quickHelp = el(
-    'div',
-    { class: 'access-help' },
-    el('p', { class: 'muted', text: 'Abre una terminal, ejecuta el comando y pega aquí la URL https://…trycloudflare.com que imprime.' }),
-    context.cloudflared?.installed ? null : commandRow('Instalar cloudflared', context.commands.install),
+  // Túnel rápido automático: la app instala cloudflared y arranca el túnel.
+  const tunnelStatus = el('p', { class: 'file-sub', text: '' });
+  const autoBtn = el('button', { class: 'btn primary', type: 'button', text: 'Instalar y arrancar túnel' });
+  const manual = el('details', { class: 'manual' });
+  manual.append(el('summary', { text: 'Prefiero hacerlo a mano' }));
+  manual.append(
+    context.cloudflared?.installed ? el('div') : commandRow('Instalar cloudflared', context.commands.install),
     commandRow('Levantar el túnel', context.commands.quick),
   );
+
+  autoBtn.addEventListener('click', async () => {
+    autoBtn.disabled = true;
+    tunnelStatus.textContent = 'Comprobando cloudflared…';
+    try {
+      let cloudflared = await getJson('/api/admin/cloudflared');
+      if (!cloudflared.installed) {
+        await postJson('/api/admin/cloudflared/install', {});
+        for (let attempt = 0; attempt < 240; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          cloudflared = await getJson('/api/admin/cloudflared');
+          const pct = Math.round((cloudflared.install?.progress || 0) * 100);
+          if (cloudflared.installed) break;
+          if (cloudflared.install?.status === 'error') throw new Error(cloudflared.install.error);
+          tunnelStatus.textContent =
+            cloudflared.install?.status === 'downloading'
+              ? `Descargando cloudflared… ${pct}%`
+              : 'Instalando cloudflared…';
+        }
+      }
+      if (!cloudflared.installed) throw new Error('cloudflared no ha quedado instalado');
+      tunnelStatus.textContent = 'Arrancando el túnel… (unos segundos)';
+      const started = await postJson('/api/admin/tunnel/start', {});
+      const url = started.publicUrl || started.url || '';
+      if (url) publicInput.value = url;
+      tunnelStatus.textContent = url ? `Túnel activo: ${url}` : 'Túnel arrancado';
+      if (url) test.click();
+    } catch (err) {
+      tunnelStatus.textContent = err.message;
+      tunnelStatus.className = 'file-sub access-error';
+    } finally {
+      autoBtn.disabled = false;
+    }
+  });
 
   const domainHelp = el('div', { class: 'access-help' });
   if (!context.cloudflared?.installed) domainHelp.append(commandRow('Instalar cloudflared', context.commands.install));
@@ -265,11 +301,18 @@ function renderAccessStep(context) {
     result.textContent = 'Comprobando…';
     result.className = 'file-sub';
     try {
-      const outcome = await postJson('/api/admin/access/test', { publicUrl: publicInput.value.trim() });
-      result.textContent = outcome.ok
+      // Los dominios .trycloudflare.com tardan unos segundos en resolver.
+      let outcome = null;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        outcome = await postJson('/api/admin/access/test', { publicUrl: publicInput.value.trim() });
+        if (outcome.ok) break;
+        result.textContent = `Esperando al túnel… (${attempt + 1}/10)`;
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      result.textContent = outcome?.ok
         ? `Responde correctamente (${outcome.ms} ms)`
-        : `Todavía no responde: ${outcome.error || `HTTP ${outcome.status}`}`;
-      result.className = outcome.ok ? 'file-sub access-ok' : 'file-sub access-error';
+        : outcome?.hint || `Todavía no responde: ${outcome?.error || `HTTP ${outcome?.status ?? 0}`}`;
+      result.className = outcome?.ok ? 'file-sub access-ok' : 'file-sub access-error';
     } catch (err) {
       result.textContent = err.message;
       result.className = 'file-sub access-error';
@@ -283,7 +326,13 @@ function renderAccessStep(context) {
     box.querySelectorAll('.access-mode-block').forEach((node) => node.remove());
     const block = el('div', { class: 'access-mode-block stack' });
     if (mode.value === 'quick') {
-      block.append(publicField, quickHelp, el('div', { class: 'access-actions' }, test, result));
+      block.append(
+        el('p', { class: 'muted', text: 'MyCloud descarga cloudflared y arranca el túnel: solo tienes que pulsar el botón.' }),
+        el('div', { class: 'access-actions' }, autoBtn, tunnelStatus),
+        manual,
+        publicField,
+        el('div', { class: 'access-actions' }, test, result),
+      );
     } else if (mode.value === 'domain') {
       block.append(domainField, publicField, domainHelp, el('div', { class: 'access-actions' }, test, result));
     } else {
@@ -331,6 +380,13 @@ async function postJson(pathname, body) {
     credentials: 'same-origin',
     body: JSON.stringify(body || {}),
   });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Error ${response.status}`);
+  return data;
+}
+
+async function getJson(pathname) {
+  const response = await fetch(pathname, { credentials: 'same-origin', headers: { accept: 'application/json' } });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `Error ${response.status}`);
   return data;

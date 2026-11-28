@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Instalar MyCloud</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --bg: #0a0e13;
+        --panel: #10161e;
+        --panel-soft: #141c26;
+        --line: #1e2836;
+        --line-strong: #2a3646;
+        --ink: #e8eef7;
+        --ink-soft: #b8c6d8;
+        --muted: #7d8ea4;
+        --accent: #3aa8f5;
+        --accent-2: #1f6fb2;
+        --ok: #3ac98a;
+        --radius: 14px;
+        --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: var(--font);
+        background:
+          radial-gradient(1100px 560px at 10% -10%, #12202e 0%, transparent 60%),
+          radial-gradient(900px 480px at 100% 0%, #101d2b 0%, transparent 55%),
+          var(--bg);
+      }
+      .wrap {
+        width: min(1020px, 100%);
+        margin: 0 auto;
+        padding: 40px 22px 70px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 8px;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: linear-gradient(160deg, #12384f, #0b2438);
+        border: 1px solid #1d4567;
+        color: var(--accent);
+        font-size: 26px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2rem;
+        letter-spacing: -0.03em;
+      }
+      .lead {
+        margin: 6px 0 28px;
+        color: var(--ink-soft);
+        font-size: 1.02rem;
+        max-width: 60ch;
+        line-height: 1.55;
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin: 34px 0 12px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 20px 22px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+      }
+      .card h3 {
+        margin: 0 0 4px;
+        font-size: 1.02rem;
+      }
+      .card p {
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.5;
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #06111c;
+        font-weight: 700;
+        font-size: 0.9rem;
+        text-decoration: none;
+        box-shadow: 0 8px 22px rgba(58, 168, 245, 0.22);
+      }
+      .cta.secondary {
+        background: transparent;
+        border: 1px solid var(--line-strong);
+        color: var(--ink-soft);
+        box-shadow: none;
+        font-weight: 600;
+      }
+      .meta {
+        display: block;
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+      ol {
+        margin: 0;
+        padding-left: 20px;
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+        line-height: 1.7;
+      }
+      code {
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--panel-soft);
+        border: 1px solid var(--line);
+        font-family: "Cascadia Code", "Consolas", monospace;
+        font-size: 0.82em;
+        color: var(--ink);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .note {
+        margin-top: 26px;
+        padding: 14px 16px;
+        border: 1px dashed var(--line-strong);
+        border-radius: var(--radius);
+        color: var(--muted);
+        font-size: 0.86rem;
+        line-height: 1.6;
+      }
+      .note b {
+        color: var(--ink-soft);
+      }
+      footer {
+        margin-top: 34px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.82rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        justify-content: space-between;
+      }
+      footer a {
+        color: var(--ink-soft);
+        text-decoration: none;
+      }
+      footer a:hover {
+        color: var(--accent);
+      }
+      .ok {
+        color: var(--ok);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="brand">
+        <span class="mark">☁</span>
+        <h1>MyCloud</h1>
+      </div>
+      <p class="lead">
+        Tu propio panel de archivos, en tu ordenador. Descárgalo aquí mismo y ejecútalo en Windows,
+        Linux o macOS: sin dependencias, sin cuentas y sin subir nada a la nube.
+      </p>
+
+      <h2>1 · Descarga MyCloud</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Windows</h3>
+          <p>Archivo ZIP portable. Descomprime, ejecuta <code>iniciar.bat</code> y abre el panel en tu navegador.</p>
+          <a class="cta" href="/downloads/mycloud-windows.zip" download>Descargar para Windows (.zip)</a>
+          <span class="meta">Incluye <code>iniciar.bat</code> · requiere Node.js 20+</span>
+        </div>
+        <div class="card">
+          <h3>Linux y macOS</h3>
+          <p>Paquete tar.gz. Descomprime, ejecuta <code>./iniciar.sh</code> y abre el panel.</p>
+          <a class="cta" href="/downloads/mycloud-linux.tar.gz" download>Descargar para Linux / macOS (.tar.gz)</a>
+          <span class="meta">Incluye <code>iniciar.sh</code> · requiere Node.js 20+</span>
+        </div>
+      </div>
+
+      <h2>2 · Ponlo en marcha</h2>
+      <div class="card">
+        <ol>
+          <li>Instala <b>Node.js 20 o superior</b> desde <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a> (no hace falta nada más).</li>
+          <li>Descomprime el archivo descargado en una carpeta tuya.</li>
+          <li>Ejecuta <code>iniciar.bat</code> (Windows) o <code>./iniciar.sh</code> (Linux/macOS).</li>
+          <li>Abre <code>http://127.0.0.1:8090</code> y crea tu administrador con el asistente.</li>
+        </ol>
+        <div class="row">
+          <a class="cta secondary" href="/">Abrir el panel de este equipo</a>
+        </div>
+      </div>
+
+      <h2>3 · Publícalo en internet (opcional)</h2>
+      <div class="card">
+        <h3>Cloudflare Tunnel</h3>
+        <p>
+          En el asistente de primer uso elige <b>Túnel rápido de Cloudflare</b> o <b>Mi dominio con
+          Cloudflare</b>. MyCloud <b>descarga cloudflared por ti</b> (sin permisos de administrador) y,
+          con el túnel rápido, arranca el túnel y rellena la URL pública automáticamente.
+        </p>
+        <p>Si prefieres instalarlo a mano, enlaces oficiales:</p>
+        <div class="row">
+          <a class="cta secondary" href="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" rel="noopener">cloudflared para Windows (.exe)</a>
+          <a class="cta secondary" href="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64" rel="noopener">cloudflared para Linux (amd64)</a>
+          <a class="cta secondary" href="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64" rel="noopener">cloudflared para Linux (arm64)</a>
+        </div>
+      </div>
+
+      <p class="note">
+        <b>¿Dónde se guarda todo?</b> Los usuarios, los enlaces y el registro viven en la carpeta
+        <code>data/</code> del programa; tus archivos no se copian nunca. Para hacer copia de seguridad,
+        guarda esa carpeta. El panel no muestra la unidad del sistema (<code>C:</code>) en ningún caso.
+      </p>
+
+      <footer>
+        <span>MyCloud · panel de archivos autoalojado</span>
+        <span><a href="/">Panel</a> · <a href="/instalar">Instalación</a></span>
+      </footer>
+    </main>
+  </body>
+</html>
