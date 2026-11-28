@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyCloud · instalar</title>
+    <meta name="description" content="MyCloud: tu panel de archivos autoalojado. Instálalo copiando y pegando un comando en Windows, Linux o macOS." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b2438'/%3E%3Cpath d='M6.5 18a4.2 4.2 0 0 1-.5-8.4A5.6 5.6 0 0 1 17 9.1 4.1 4.1 0 0 1 16.6 18H6.5Z' fill='%233aa8f5'/%3E%3C/svg%3E" />
+    <style>
+      :root {
+        --bg: #0a0e13;
+        --panel: #10161e;
+        --panel-soft: #141c26;
+        --line: #1e2836;
+        --line-strong: #2a3646;
+        --ink: #e8eef7;
+        --ink-soft: #b8c6d8;
+        --muted: #7d8ea4;
+        --accent: #3aa8f5;
+        --ok: #3ac98a;
+        --radius: 14px;
+        --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        --mono: "Cascadia Code", "SFMono-Regular", "Consolas", monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; color: var(--ink); font-family: var(--font);
+        background: radial-gradient(1100px 560px at 10% -10%, #12202e 0%, transparent 60%),
+                    radial-gradient(900px 480px at 100% 0%, #101d2b 0%, transparent 55%),
+                    var(--bg);
+      }
+      .wrap { width: min(980px, 100%); margin: 0 auto; padding: 44px 22px 70px; }
+      header { text-align: center; margin-bottom: 34px; }
+      .mark {
+        display: inline-grid; place-items: center; width: 62px; height: 62px; border-radius: 18px;
+        background: linear-gradient(160deg, #12384f, #0b2438); border: 1px solid #1d4567;
+        color: var(--accent); font-size: 30px; margin-bottom: 12px;
+      }
+      h1 { margin: 0 0 8px; font-size: 2.3rem; letter-spacing: -0.03em; }
+      .lead { margin: 0 auto; max-width: 60ch; color: var(--ink-soft); font-size: 1.05rem; line-height: 1.55; }
+      h2 { font-size: 1.05rem; margin: 32px 0 12px; }
+      h2 span { color: var(--muted); font-weight: 600; }
+      .card {
+        background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 18px 20px; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+      }
+      .card + .card { margin-top: 12px; }
+      .os { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+      .os .tag {
+        font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--muted); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 7px;
+      }
+      .os b { font-size: 0.98rem; }
+      .cmd {
+        display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap;
+      }
+      pre {
+        flex: 1; min-width: 240px; margin: 0; padding: 12px 14px; overflow-x: auto;
+        background: #0b1119; border: 1px solid var(--line-strong); border-radius: 10px;
+        color: #d7e6f7; font-family: var(--mono); font-size: 0.82rem; line-height: 1.5; white-space: pre;
+      }
+      .copy {
+        flex: none; align-self: stretch; padding: 0 16px; border-radius: 10px; cursor: pointer;
+        border: 1px solid var(--line-strong); background: var(--accent); color: #06111c;
+        font-family: inherit; font-size: 0.84rem; font-weight: 700;
+      }
+      .copy:active { transform: translateY(1px); }
+      .copy.done { background: var(--ok); }
+      .hint { margin: 10px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+      .hint code { font-family: var(--mono); font-size: 0.8rem; color: var(--ink-soft); }
+      ol, ul { margin: 0; padding-left: 20px; color: var(--ink-soft); font-size: 0.92rem; line-height: 1.75; }
+      code {
+        padding: 1px 6px; border-radius: 6px; background: var(--panel-soft);
+        border: 1px solid var(--line); font-family: var(--mono); font-size: 0.82em; color: var(--ink);
+      }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+      .feat { font-size: 0.9rem; color: var(--ink-soft); line-height: 1.55; }
+      .feat b { color: var(--ink); }
+      footer { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.82rem; text-align: center; }
+      footer a { color: var(--ink-soft); text-decoration: none; }
+      footer a:hover { color: var(--accent); }
+      .note {
+        margin-top: 24px; padding: 13px 16px; border: 1px dashed var(--line-strong);
+        border-radius: var(--radius); color: var(--muted); font-size: 0.85rem; line-height: 1.6;
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 28px 16px 50px; }
+        h1 { font-size: 1.9rem; }
+        .copy { width: 100%; padding: 12px 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <div class="mark">☁</div>
+        <h1>MyCloud</h1>
+        <p class="lead">
+          Tu propio panel de archivos en tu ordenador. Se instala con un comando, se configura solo
+          y se publica en internet con Cloudflare si quieres.
+        </p>
+      </header>
+
+      <h2>1 · Instala <span>· copia y pega un comando</span></h2>
+
+      <div class="card">
+        <div class="os"><span class="tag">Windows</span><b>PowerShell</b></div>
+        <div class="cmd">
+          <pre><code>irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex</code></pre>
+          <button class="copy" data-copy="irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex">Copiar</button>
+        </div>
+        <p class="hint">Abre el menú Inicio, escribe <code>PowerShell</code>, pega el comando y pulsa Enter. Si no tienes Node.js, el instalador intenta ponerlo con winget.</p>
+      </div>
+
+      <div class="card">
+        <div class="os"><span class="tag">Linux · macOS</span><b>Terminal</b></div>
+        <div class="cmd">
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash</code></pre>
+          <button class="copy" data-copy="curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash">Copiar</button>
+        </div>
+        <p class="hint">Necesita Node.js 20+ (<code>sudo apt install nodejs</code>, <code>brew install node</code> o <a href="https://nodejs.org">nodejs.org</a>).</p>
+      </div>
+
+      <p class="hint">
+        El instalador descarga el proyecto en <code>~/MyCloud</code> (o <code>%USERPROFILE%\MyCloud</code>),
+        comprueba Node.js y arranca el panel en <code>http://127.0.0.1:8090</code>.
+        Para elegir carpeta o puerto: <code>MYCLOUD_DIR</code> y <code>MYCLOUD_PORT</code>.
+      </p>
+
+      <h2>2 · Configúralo <span>· 1 minuto</span></h2>
+      <div class="card">
+        <ol>
+          <li>Abre <code>http://127.0.0.1:8090</code> (se abre solo al instalar).</li>
+          <li>Crea tu <b>usuario administrador</b>.</li>
+          <li>Elige cómo entrar: <b>solo este equipo</b>, <b>túnel rápido de Cloudflare</b> o <b>tu dominio</b>. MyCloud descarga <code>cloudflared</code> por ti, sin permisos de administrador.</li>
+          <li>Listo: sube, comparte con enlaces y gestiona usuarios y roles.</li>
+        </ol>
+      </div>
+
+      <h2>3 · Otras formas de instalarlo</h2>
+      <div class="grid">
+        <div class="card feat">
+          <b>Con git</b><br />
+          <pre style="margin-top: 8px"><code>git clone https://github.com/profilebiome/mycloud.git
+cd mycloud
+node server/index.js</code></pre>
+        </div>
+        <div class="card feat">
+          <b>Descargando el ZIP</b><br />
+          <a href="https://github.com/profilebiome/mycloud/archive/refs/heads/main.zip">mycloud main.zip</a> ·
+          <a href="https://github.com/profilebiome/mycloud/archive/refs/heads/main.tar.gz">main.tar.gz</a><br />
+          Descomprime y ejecuta <code>iniciar.bat</code> (Windows) o <code>./iniciar.sh</code>.
+        </div>
+        <div class="card feat">
+          <b>Desde el panel</b><br />
+          Con MyCloud ya en marcha, la página <code>/instalar</code> del propio servidor genera el ZIP y el
+          tar.gz listos para otro equipo.
+        </div>
+        <div class="card feat">
+          <b>Sin dependencias</b><br />
+          Solo Node.js 20 o superior. Sin <code>npm install</code>, sin base de datos, sin servicios externos.
+        </div>
+      </div>
+
+      <h2>Qué incluye</h2>
+      <div class="grid">
+        <div class="card feat"><b>Usuarios y roles</b><br />administrador, moderador e invitado; fijos o temporales con caducidad.</div>
+        <div class="card feat"><b>Unidades</b><br />detecta los discos y nunca muestra la unidad del sistema.</div>
+        <div class="card feat"><b>Enlaces compartidos</b><br />contraseña opcional, caducidad y límite de descargas.</div>
+        <div class="card feat"><b>Panel de administración</b><br />usuarios, discos, acceso, diagnóstico y registro de errores.</div>
+        <div class="card feat"><b>Cloudflare integrado</b><br />instala <code>cloudflared</code> y arranca el túnel desde la app.</div>
+        <div class="card feat"><b>Actualizaciones</b><br />avisa de versiones nuevas y se instalan desde el panel.</div>
+      </div>
+
+      <p class="note">
+        <b>¿Dónde van mis datos?</b> Usuarios, enlaces y registro viven en la carpeta <code>data/</code>
+        del programa (nunca en la nube). Tus archivos se leen directamente del disco. Copia esa carpeta
+        para hacer una copia de seguridad.
+      </p>
+
+      <footer>
+        <p>
+          <a href="https://github.com/profilebiome/mycloud">github.com/profilebiome/mycloud</a> ·
+          <a href="https://github.com/profilebiome/mycloud#readme">Documentación</a> ·
+          <a href="https://github.com/profilebiome/mycloud/issues">Problemas</a>
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      document.querySelectorAll('.copy').forEach(function (button) {
+        button.addEventListener('click', async function () {
+          const text = button.getAttribute('data-copy') || '';
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch (error) {
+            const helper = document.createElement('textarea');
+            helper.value = text;
+            helper.style.position = 'fixed';
+            helper.style.opacity = '0';
+            document.body.appendChild(helper);
+            helper.select();
+            try { document.execCommand('copy'); } catch (e) { /* sin portapapeles */ }
+            document.body.removeChild(helper);
+          }
+          button.textContent = 'Copiado';
+          button.classList.add('done');
+          setTimeout(function () {
+            button.textContent = 'Copiar';
+            button.classList.remove('done');
+          }, 1600);
+        });
+      });
+    </script>
+  </body>
+</html>
