@@ -1,7 +1,7 @@
 name: Publicar versión
 
-# Empaqueta la app con el mismo código que usa el panel (`scripts/package.mjs`)
-# y publica los assets que descarga la web:
+# Comprueba, empaqueta y publica lo que descarga la web:
+#   https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe
 #   https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip
 #   https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz
 #
@@ -36,7 +36,10 @@ jobs:
             exit 1
           fi
 
-      - name: Generar los paquetes
+      - name: Auditoría de la API
+        run: node scripts/audit.mjs
+
+      - name: Generar los paquetes ZIP y tar.gz
         run: node scripts/package.mjs dist
 
       - name: Probar el paquete de Linux en limpio
@@ -46,14 +49,14 @@ jobs:
           tar -xzf dist/mycloud-linux.tar.gz -C /tmp/mycloud-prueba
           cd /tmp/mycloud-prueba/mycloud
 
-          MYCLOUD_PORT=8399 ./iniciar.sh > /tmp/mycloud-prueba/servidor.log 2>&1 &
+          MYCLOUD_OPEN=0 MYCLOUD_PORT=8399 ./iniciar.sh > /tmp/mycloud-prueba/servidor.log 2>&1 &
           for _ in $(seq 1 30); do
             curl -fsS -o /dev/null http://127.0.0.1:8399/healthz && break
             sleep 0.5
           done
 
           curl -fsS http://127.0.0.1:8399/healthz
-          curl -fsS http://127.0.0.1:8399/instalar | grep -q 'mycloud-windows.zip'
+          curl -fsS http://127.0.0.1:8399/instalar | grep -q 'MyCloud-Setup.exe'
           curl -fsS -o /dev/null http://127.0.0.1:8399/favicon.svg
           pkill -f 'node server/index.js' || true
           echo 'Paquete de Linux: arranca y sirve el panel y la página de instalación.'
@@ -66,11 +69,36 @@ jobs:
           unzip -p dist/mycloud-windows.zip mycloud/iniciar.bat | grep -q $'\r'
           echo 'Paquete de Windows: ZIP válido, iniciar.bat con finales de línea CRLF.'
 
+      - name: Instalar NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+
+      - name: Generar el instalador de Windows (.exe)
+        run: node scripts/build-installer.mjs
+
+      - name: Comprobar el instalador
+        run: |
+          node -e '
+            const fs = require("fs");
+            const exe = fs.readFileSync("dist/installer/runtime/mycloud-server.exe");
+            const pe = exe.readUInt32LE(0x3c);
+            if (exe.readUInt32LE(pe) !== 0x00004550) throw new Error("el runtime no es un PE");
+            const subsystem = exe.readUInt16LE(pe + 24 + 68);
+            if (subsystem !== 2) throw new Error(`el runtime sigue siendo de consola (${subsystem})`);
+            const setup = fs.statSync("dist/MyCloud-Setup.exe");
+            if (setup.size < 5_000_000) throw new Error("el instalador es demasiado pequeño");
+            console.log(`runtime sin consola (subsistema 2) · instalador ${(setup.size / 1048576).toFixed(1)} MB`);
+          '
+          unzip -l dist/mycloud-windows.zip > /dev/null
+          echo 'Instalador listo.'
+
       - name: Publicar el release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            dist/MyCloud-Setup.exe
             dist/mycloud-windows.zip
             dist/mycloud-linux.tar.gz
           generate_release_notes: true
@@ -81,5 +109,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mycloud-paquetes
-          path: dist/*
+          path: |
+            dist/MyCloud-Setup.exe
+            dist/mycloud-windows.zip
+            dist/mycloud-linux.tar.gz
           if-no-files-found: error
