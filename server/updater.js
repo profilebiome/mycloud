@@ -28,7 +28,19 @@ const UPDATES_DIR = path.join(DATA_DIR, 'updates');
 const BUSY = new Set(['downloading', 'verifying', 'installing', 'restarting']);
 
 /** Nunca se sobrescribe la configuración ni el código de desarrollo. */
-const SKIP_NAMES = new Set(['data', '.git', 'node_modules', '.dev', '.thinkrail', '.freebuff', 'mycloud.log']);
+const SKIP_NAMES = new Set([
+  'data',
+  '.git',
+  'node_modules',
+  '.dev',
+  '.thinkrail',
+  '.freebuff',
+  '.github',
+  'scripts',
+  'dist',
+  'dist-site',
+  'mycloud.log',
+]);
 
 const state = {
   status: 'idle',
