@@ -35,6 +35,7 @@ Doble clic, siguiente y listo. El instalador:
 
 > Windows puede avisar con SmartScreen porque el instalador no está firmado con un
 > certificado comercial: **Más información → Ejecutar de todas formas**.
+> Ver [Firmar el instalador](#firmar-el-instalador-smartscreen) para quitarlo del todo.
 
 ### Windows · un comando (PowerShell)
 
@@ -284,6 +285,23 @@ de actualizaciones configurado.
 
 ---
 
+## Mi cuenta (lo que ve cada usuario)
+
+La pestaña **Mi cuenta** reúne el usuario y las tres formas de entrar, con su dirección y
+botón de copiar:
+
+| Camino | Dirección | Quién lo puede activar |
+| --- | --- | --- |
+| **En este equipo** | `http://127.0.0.1:8090` | siempre |
+| **En tu red local** | `http://192.168.x.x:8090` | un administrador, con el botón **Permitir en mi red** (abre `0.0.0.0` al momento, sin reiniciar, y se recuerda en `settings.json`) |
+| **Desde internet** | tu dominio o la URL del túnel | un administrador, desde **Administración → Acceso** |
+
+También muestra tu sesión (rol, tipo, caducidad, última entrada y permisos), el cambio de
+contraseña, la versión instalada y el resumen del túnel: si hay túnel, de qué tipo y si está
+activo, y si hay que instalar algo (no: MyCloud descarga `cloudflared` solo cuando lo eliges).
+
+---
+
 ## Verlo desde cualquier parte del mundo
 
 MyCloud se ejecuta **en tu PC**, así que para abrirlo desde fuera necesitas publicar
@@ -316,14 +334,27 @@ proxy que no la conserve, arranca con:
 MYCLOUD_BASE_URL=https://cloud.tudominio.com node server/index.js
 ```
 
+**Todo esto lo hace la app por ti** (no hay que ejecutar ninguno de los comandos de arriba):
+
+- `cloudflared` **se descarga solo** la primera vez que eliges un túnel (sin permisos de
+  administrador ni instaladores aparte) y se reutiliza después.
+- **Túnel rápido**: no necesita cuenta ni perfil; Cloudflare da una URL
+  `…trycloudflare.com` que cambia al reiniciar. Ideal para una prueba.
+- **Tu dominio**: se conecta **con tu cuenta de Cloudflare** (autorizas una vez en el
+  navegador), MyCloud crea o reutiliza el túnel, apunta el DNS de ese subdominio y al
+  reiniciar lo reconecta solo. `mycloud.profilebio.me` está reservado para la web oficial.
+- El estado y la URL activa se ven en **Administración → Acceso** y en **Mi cuenta**.
+
 **Alternativas**: Tailscale (`tailscale funnel 8090`), un VPS con Nginx/Caddy como
 proxy inverso, o abrir el puerto 8090 en el router (menos recomendable: sin HTTPS el
 tráfico va en claro).
 
 ### Acceso por la red local
 
-Por defecto MyCloud escucha solo en `127.0.0.1`. Para entrar desde el móvil u otro
-equipo de tu casa:
+Por defecto MyCloud escucha solo en `127.0.0.1`. Hay tres formas de abrirlo a tu red:
+
+- desde el propio panel: **Mi cuenta → Permitir en mi red** (un administrador, sin reiniciar);
+- arrancando con `--lan`; o con el entorno:
 
 ```bash
 HOST=0.0.0.0 node server/index.js
@@ -450,6 +481,35 @@ npm run installer     # requiere makensis (NSIS 3) en el PATH
 ```
 
 En Windows, sin NSIS instalado, vale el zip portable: `.cache/nsis/`.
+
+### Firmar el instalador (SmartScreen)
+
+El aviso **«Windows protected your PC»** no depende del código: Windows lo muestra a
+cualquier `.exe` descargado **sin firma de código** y sin reputación. No se puede «ocultar»
+desde el programa; desaparece cuando el instalador va firmado con un certificado y ese
+certificado gana reputación.
+
+El workflow ya está preparado: si añades dos secretos al repositorio, cada release se firma
+solo (SHA-256 con sellado de tiempo de DigiCert) y el `.exe` publicado sale firmado.
+
+1. Consigue un certificado de firma de código en formato `.pfx`:
+   - **gratis para proyectos abiertos**: [SignPath.io](https://signpath.io/) (Open Source) o
+     el certificado *Open Source* de Certum;
+   - de pago: cualquier autoridad (DigiCert, Sectigo, GlobalSign…). Un **EV** quita el aviso
+     desde el primer día; un **OV/estándar** lo quita cuando acumula reputación.
+2. Conviértelo a base64 y súbelo como secreto:
+
+   ```bash
+   base64 -w0 mi-certificado.pfx > cert.b64
+   ```
+
+   - secreto `WINDOWS_CERT_PFX` → el contenido de `cert.b64`
+   - secreto `WINDOWS_CERT_PASSWORD` → la contraseña del `.pfx`
+3. Vuelve a publicar (`git tag v1.2.3 && git push origin v1.2.3`). El paso
+   «Firmar el instalador» aparece en el log y `osslsigncode verify` confirma la firma.
+
+Sin certificado, el instalador sigue funcionando igual: solo aparece ese aviso una vez por
+descarga (y deja de aparecer si el usuario pulsa «Ejecutar de todas formas»).
 
 ## Auditoría
 
