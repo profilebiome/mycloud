@@ -3,14 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Instalar MyCloud</title>
+    <title>MyCloud — tu nube privada, en tu ordenador</title>
     <meta
       name="description"
-      content="MyCloud: panel de archivos autoalojado con usuarios, roles, enlaces compartidos y publicación con Cloudflare. Un comando para instalarlo. Sin dependencias."
+      content="MyCloud: panel de archivos autoalojado con usuarios, roles, enlaces compartidos y publicación con Cloudflare. Descárgalo para Windows o Linux, o instálalo con un comando. Sin dependencias."
     />
     <meta name="color-scheme" content="dark" />
-    <meta property="og:title" content="Instalar MyCloud" />
-    <meta property="og:description" content="Descarga MyCloud o instálalo con un comando. Panel de archivos autoalojado." />
+    <link rel="canonical" href="https://mycloud.profilebio.me/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MyCloud" />
+    <meta property="og:url" content="https://mycloud.profilebio.me/" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="MyCloud — tu nube privada, en tu ordenador" />
+    <meta
+      property="og:description"
+      content="Descarga MyCloud para Windows o Linux, o instálalo con un comando. Panel de archivos autoalojado: usuarios, roles, enlaces con contraseña y tu dominio."
+    />
+    <meta name="twitter:card" content="summary" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1119'/%3E%3Cpath d='M9 22a4.6 4.6 0 0 1-.6-9.2A6.2 6.2 0 0 1 21 12.4 4.5 4.5 0 0 1 20.5 22H9Z' fill='%234b9fff'/%3E%3C/svg%3E"
@@ -215,6 +224,49 @@
         padding: 0 12px;
         font-size: 0.83rem;
         border-radius: 9px;
+      }
+
+      /* ---------------------------------------------------------- descargas */
+      .dl-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 0 0 10px;
+      }
+      .dl-row .btn {
+        height: 48px;
+        padding: 0 20px 0 16px;
+        font-size: 0.95rem;
+      }
+      .dl-row .btn svg {
+        width: 19px;
+        height: 19px;
+        flex: none;
+      }
+      .dl-meta {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        font-weight: 500;
+        opacity: 0.6;
+      }
+      .dl-note {
+        margin: 0 0 22px;
+        font-size: 0.79rem;
+        color: var(--muted);
+      }
+      .dl-note a {
+        color: var(--ink-soft);
+        text-decoration: underline;
+        text-decoration-color: var(--line-strong);
+        text-underline-offset: 3px;
+      }
+      .dl-note a:hover {
+        color: var(--ink);
+      }
+      .install-hint {
+        margin: 0 0 8px;
+        font-size: 0.78rem;
+        color: var(--muted);
       }
 
       /* ------------------------------------------------------------------ hero */
@@ -904,7 +956,7 @@
         </nav>
         <div class="header-actions">
           <a class="btn btn-ghost btn-sm" href="https://github.com/profilebiome/mycloud">GitHub</a>
-          <a class="btn btn-primary btn-sm" href="/">Abrir panel</a>
+          <a class="btn btn-primary btn-sm" href="#otras">Descargar</a>
         </div>
       </div>
     </header>
@@ -919,10 +971,38 @@
               <h1>Tu nube privada,<br />en <em>tu ordenador</em>.</h1>
               <p class="hero-lead">
                 MyCloud convierte cualquier equipo en un panel de archivos con usuarios, roles,
-                enlaces con contraseña y publicación con tu dominio. Un comando y ya está.
+                enlaces con contraseña y publicación con tu dominio. Se instala en tu equipo:
+                nada se ejecuta en esta web.
               </p>
 
-              <div class="install" id="instalar">
+              <div class="dl-row" id="instalar">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip"
+                  rel="noopener"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.7 11 4.7v6.6H4V5.7Zm8-1.1 8-1.2v7.3h-8V4.6ZM4 12.7h7v6.6l-7-1v-5.6Zm8 0h8v7.3l-8-1.2v-6.1Z" fill="currentColor" /></svg>
+                  Descargar para Windows
+                  <span class="dl-meta">.zip</span>
+                </a>
+                <a
+                  class="btn"
+                  href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz"
+                  rel="noopener"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 20 7.3v9.4L12 20.6 4 16.7V7.3l8-3.9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M4 7.3 12 11l8-3.7M12 11v9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                  Descargar para Linux
+                  <span class="dl-meta">.tar.gz</span>
+                </a>
+              </div>
+              <p class="dl-note">
+                Windows 10/11, Linux y macOS · menos de 1 MB · necesitas
+                <a href="https://nodejs.org" rel="noopener">Node.js 20 o superior</a>.
+                <a href="https://github.com/profilebiome/mycloud/releases" rel="noopener">Todas las versiones</a>
+              </p>
+
+              <p class="install-hint">O instálalo con un solo comando:</p>
+              <div class="install">
                 <div class="install-tabs" role="tablist" aria-label="Sistema operativo">
                   <button class="install-tab" role="tab" aria-selected="true" aria-controls="cmd-win" id="tab-win" data-os="win">Windows</button>
                   <button class="install-tab" role="tab" aria-selected="false" aria-controls="cmd-nix" id="tab-nix" data-os="nix">Linux / macOS</button>
@@ -938,7 +1018,7 @@
               </div>
 
               <p class="hero-meta">
-                <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Node.js 20 o superior</span>
+                <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Corre en tu equipo</span>
                 <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Sin npm install</span>
                 <span><svg viewBox="0 0 24 24"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Windows, Linux y macOS</span>
               </p>
@@ -1027,7 +1107,7 @@
           <div class="steps">
             <article class="step">
               <h3>Instala</h3>
-              <p>Un comando descarga MyCloud en tu carpeta personal y comprueba que tengas Node.js 20 o superior.</p>
+              <p>Descarga el paquete de tu sistema o lánzalo con un comando: se copia en tu carpeta personal y comprueba que tengas Node.js 20 o superior.</p>
             </article>
             <article class="step">
               <h3>Configura</h3>
@@ -1068,25 +1148,36 @@
         <!-- otras formas -->
         <section id="otras">
           <div class="section-head">
-            <span class="eyebrow">Alternativas</span>
-            <h2>Si prefieres descargarlo.</h2>
-            <p class="section-lead">Las mismas versiones empaquetadas: descomprime y ejecuta el inicio.</p>
+            <span class="eyebrow">Descargar</span>
+            <h2>Elige tu sistema y descomprime.</h2>
+            <p class="section-lead">
+              Paquetes listos para usar, generados desde el código de este repositorio. Dentro
+              encontrarás <code>iniciar.bat</code> (Windows) o <code>iniciar.sh</code> (Linux y macOS).
+            </p>
           </div>
           <div class="grid-3">
-            <a class="card" href="/downloads/mycloud-windows.zip">
+            <a
+              class="card"
+              href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip"
+              rel="noopener"
+            >
               <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 3.6h7.2L18 8.4v12H6v-16.8Zm7.2 0v4.8H18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
               <h3>Windows · ZIP</h3>
-              <p>Paquete generado por este servidor. Descomprime y abre <code>iniciar.bat</code>.</p>
+              <p>Descomprime, abre <code>iniciar.bat</code> y el panel queda en <code>127.0.0.1:8090</code>.</p>
             </a>
-            <a class="card" href="/downloads/mycloud-linux.tar.gz">
+            <a
+              class="card"
+              href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz"
+              rel="noopener"
+            >
               <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7l4 4h8l4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
-              <h3>Linux · tar.gz</h3>
-              <p>Paquete generado por este servidor. Descomprime y ejecuta <code>./iniciar.sh</code>.</p>
+              <h3>Linux y macOS · tar.gz</h3>
+              <p>Descomprime, ejecuta <code>./iniciar.sh</code> y abre el panel en el navegador.</p>
             </a>
-            <a class="card" href="https://github.com/profilebiome/mycloud">
+            <a class="card" href="https://github.com/profilebiome/mycloud/releases" rel="noopener">
               <span class="ico"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <h3>Con git</h3>
-              <p><code>git clone</code> y arranca con <code>node server/index.js</code>.</p>
+              <h3>Todas las versiones</h3>
+              <p>Historial de paquetes publicados y notas de cada versión en GitHub Releases.</p>
             </a>
           </div>
         </section>
@@ -1111,8 +1202,12 @@
               <p>Con Cloudflare Tunnel: el asistente instala <code>cloudflared</code> y puede crear el túnel por ti, con una URL temporal o tu propio dominio. Todo desde el panel, sin tocar configuración a mano.</p>
             </details>
             <details>
+              <summary>¿Esta web guarda mis archivos?</summary>
+              <p>No. Esta página solo distribuye el programa: los archivos, los usuarios y los enlaces viven en el equipo donde instalas MyCloud.</p>
+            </details>
+            <details>
               <summary>¿Puedo instalarlo en Windows y en Linux?</summary>
-              <p>Sí, y en macOS. El instalador de Windows usa PowerShell; el de Linux y macOS una terminal. También hay ZIP y tar.gz listos para descomprimir.</p>
+              <p>Sí, y en macOS. Descarga el ZIP de Windows o el tar.gz de Linux y macOS, o usa el instalador de un solo comando (PowerShell en Windows, terminal en Linux y macOS).</p>
             </details>
           </div>
         </section>
@@ -1121,12 +1216,11 @@
 
     <footer>
       <div class="wrap footer-inner">
-        <span>MyCloud · instalado en este equipo · <a href="/">ir al panel</a></span>
+        <span>MyCloud · panel de archivos autoalojado</span>
         <div class="footer-links">
           <a href="https://github.com/profilebiome/mycloud">Repositorio</a>
           <a href="https://github.com/profilebiome/mycloud#readme">Documentación</a>
-          <a href="https://github.com/profilebiome/mycloud/archive/refs/heads/main.zip">ZIP</a>
-          <a href="https://github.com/profilebiome/mycloud/archive/refs/heads/main.tar.gz">tar.gz</a>
+          <a href="https://github.com/profilebiome/mycloud/releases">Descargas</a>
         </div>
       </div>
     </footer>
