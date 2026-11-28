@@ -1,4 +1,15 @@
+import { installErrorReporter } from './reporter.js';
+
+installErrorReporter();
+
 /* MyCloud — página pública de un enlace compartido */
+
+// Mismo tema que el panel; oscuro si no hay preferencia guardada.
+try {
+  if (localStorage.getItem('mycloud-theme') === 'light') document.documentElement.dataset.theme = 'light';
+} catch {
+  /* sin almacenamiento */
+}
 
 const card = document.getElementById('share-card');
 const token = location.pathname.split('/')[2] || '';

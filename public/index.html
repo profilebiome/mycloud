@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -102,6 +102,30 @@
       <symbol id="i-logout" viewBox="0 0 24 24">
         <path d="M10 3.8h8.6a1.6 1.6 0 0 1 1.6 1.6v13.2a1.6 1.6 0 0 1-1.6 1.6H10v-1.8h8V5.6h-8V3.8Zm1.9 4.6 1.2-1.2 4.1 4.1-4.1 4.1-1.2-1.2 2-2H4v-1.8h9.9l-2-2Z" fill="currentColor"/>
       </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M9 4.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Zm0 8.6c3.3 0 6 1.7 6 3.8v2.2H3v-2.2c0-2.1 2.7-3.8 6-3.8Zm7.4-8.4a3 3 0 0 1 0 6 3 3 0 0 1 0-6Zm.4 7.4c2.5.4 4.2 1.9 4.2 3.8v2.2h-4.2v-2.2c0-1.5-.7-2.8-1.9-3.7.6-.1 1.2-.1 1.9-.1Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 2.8 20 6v6.1c0 4.2-3.3 7.6-8 9.1-4.7-1.5-8-4.9-8-9.1V6l8-3.2Zm0 2.1L6 7.3v4.8c0 3.2 2.5 5.8 6 7.1 3.5-1.3 6-3.9 6-7.1V7.3l-6-2.4Zm3.2 4.4 1.3 1.3-5.9 5.9-3.2-3.2 1.3-1.3 1.9 1.9 4.6-4.6Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-drive" viewBox="0 0 24 24">
+        <rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="currentColor" opacity=".24"/>
+        <circle cx="17" cy="12" r="1.5" fill="currentColor"/>
+        <path d="M6 12h7v1.4H6z" fill="currentColor" opacity=".7"/>
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M14.2 3.6a8.4 8.4 0 1 0 6.2 13.8A9 9 0 0 1 14.2 3.6Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4.2" fill="currentColor"/>
+        <path d="M11 1.8h2v3h-2zM11 19.2h2v3h-2zM1.8 11h3v2h-3zM19.2 11h3v2h-3zM4.3 5.7l1.4-1.4 2.1 2.1-1.4 1.4zM16.2 17.6l1.4-1.4 2.1 2.1-1.4 1.4zM4.3 18.3l2.1-2.1 1.4 1.4-2.1 2.1zM16.2 6.4l2.1-2.1 1.4 1.4-2.1 2.1z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M12 4.2a7.8 7.8 0 0 1 7.4 5.3h-2.1A5.9 5.9 0 0 0 12 6a5.9 5.9 0 0 0-5.4 3.5H9v1.8H4V6.4h1.8v1.9A7.8 7.8 0 0 1 12 4.2Zm0 15.6a7.8 7.8 0 0 1-7.4-5.3h2.1A5.9 5.9 0 0 0 12 18a5.9 5.9 0 0 0 5.4-3.5H15v-1.8h5v4.9h-1.8v-1.9A7.8 7.8 0 0 1 12 19.8Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <path d="M15.5 3.4a5.1 5.1 0 0 1 1 10.1l-1.1.1-1.4 1.4-1.6-.1-.1 1.6-1.7.1-.1 1.7-2 .1-.1 1.7H4.2v-2.6l7.4-7.4a5.1 5.1 0 0 1 3.9-6.7Zm.6 2.7a1.9 1.9 0 1 0 1.3 3.3 1.9 1.9 0 0 0-1.3-3.3Z" fill="currentColor"/>
+      </symbol>
     </svg>
 
     <div id="boot" class="boot">
@@ -120,16 +144,19 @@
           <button class="nav-item" data-view="files">
             <svg class="ico"><use href="#i-folder" /></svg><span>Archivos</span>
           </button>
-          <button class="nav-item" data-view="shares">
+          <button class="nav-item" data-view="shares" data-permission="shares:read">
             <svg class="ico"><use href="#i-share" /></svg><span>Compartidos</span>
           </button>
+          <button class="nav-item" data-view="admin" data-permission="users:manage">
+            <svg class="ico"><use href="#i-shield" /></svg><span>Administración</span>
+          </button>
           <button class="nav-item" data-view="settings">
-            <svg class="ico"><use href="#i-cog" /></svg><span>Ajustes</span>
+            <svg class="ico"><use href="#i-cog" /></svg><span>Mi cuenta</span>
           </button>
         </nav>
 
         <div class="drives">
-          <div class="section-title">Discos de este equipo</div>
+          <div class="section-title">Unidades disponibles</div>
           <div id="drive-list" class="drive-list"></div>
         </div>
 
@@ -142,8 +169,14 @@
             <div class="storage-bar"><span id="storage-fill"></span></div>
           </div>
           <div class="user-row">
-            <span class="avatar">A</span>
-            <span class="user-name" id="user-name">Administrador</span>
+            <span class="avatar" id="user-avatar">A</span>
+            <span class="user-meta">
+              <span class="user-name" id="user-name">Administrador</span>
+              <span class="user-sub" id="user-sub">admin · fijo</span>
+            </span>
+            <button class="theme-toggle" id="theme-toggle" title="Cambiar tema" aria-label="Cambiar tema">
+              <svg class="ico"><use href="#i-moon" /></svg>
+            </button>
             <button class="icon-btn ghost" id="logout" title="Cerrar sesión">
               <svg class="ico"><use href="#i-logout" /></svg>
             </button>
@@ -210,20 +243,37 @@
           <section id="view-settings" hidden>
             <div class="view-head">
               <div>
-                <h2>Ajustes</h2>
-                <p class="muted">Controla el acceso a tu MyCloud.</p>
+                <h2>Mi cuenta</h2>
+                <p class="muted">Tu acceso a MyCloud y los datos de conexión.</p>
               </div>
             </div>
             <div class="card-grid">
               <div class="card">
                 <h3>Cambiar contraseña</h3>
-                <p class="muted">La contraseña protege el acceso a todos los discos de tu equipo.</p>
+                <p class="muted">Tu contraseña protege el acceso a las unidades compartidas contigo.</p>
                 <form id="password-form" class="stack">
+                  <input type="text" name="username" autocomplete="username" hidden readonly />
                   <label>Contraseña actual<input type="password" name="current" autocomplete="current-password" required /></label>
                   <label>Nueva contraseña<input type="password" name="next" autocomplete="new-password" minlength="8" required /></label>
                   <label>Repetir nueva contraseña<input type="password" name="repeat" autocomplete="new-password" minlength="8" required /></label>
                   <button class="btn primary" type="submit">Guardar contraseña</button>
                 </form>
+              </div>
+              <div class="card">
+                <h3>Tu sesión</h3>
+                <p class="muted">Así entra tu usuario y qué puede hacer.</p>
+                <dl class="kv">
+                  <dt>Usuario</dt>
+                  <dd id="account-user"></dd>
+                  <dt>Rol</dt>
+                  <dd id="account-role"></dd>
+                  <dt>Tipo</dt>
+                  <dd id="account-kind"></dd>
+                  <dt>Caduca</dt>
+                  <dd id="account-expires"></dd>
+                  <dt>Permisos</dt>
+                  <dd id="account-perms"></dd>
+                </dl>
               </div>
               <div class="card">
                 <h3>Acceso remoto</h3>
@@ -238,6 +288,118 @@
                 </dl>
                 <p class="hint">Para verlo desde cualquier parte del mundo, publica este servidor con un túnel (Cloudflare Tunnel, Tailscale Funnel…) y define <code>MYCLOUD_BASE_URL</code> con tu dominio. Los pasos están en el README.</p>
               </div>
+            </div>
+          </section>
+
+          <section id="view-admin" hidden>
+            <div class="view-head">
+              <div>
+                <h2>Administración</h2>
+                <p class="muted">Usuarios, unidades visibles y salud de la plataforma.</p>
+              </div>
+            </div>
+
+            <div class="tabs" id="admin-tabs">
+              <button class="tab active" type="button" data-tab="users">Usuarios</button>
+              <button class="tab" type="button" data-tab="drives">Discos</button>
+              <button class="tab" type="button" data-tab="system">Sistema</button>
+              <button class="tab" type="button" data-tab="logs">Registro</button>
+            </div>
+
+            <div id="admin-panel-users" class="card">
+              <div class="admin-head">
+                <div class="admin-head-text">
+                  <h2>Usuarios</h2>
+                  <p class="muted">Los temporales caducan solos; los fijos no expiran.</p>
+                </div>
+                <button class="btn primary" id="btn-new-user" type="button">
+                  <svg class="ico"><use href="#i-plus" /></svg> Nuevo usuario
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Usuario</th>
+                      <th>Rol</th>
+                      <th>Tipo</th>
+                      <th>Caduca</th>
+                      <th>Último acceso</th>
+                      <th><span class="sr-only">Acciones</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-user-list"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="admin-panel-drives" class="card" hidden>
+              <div class="admin-head">
+                <div class="admin-head-text">
+                  <h2>Unidades visibles</h2>
+                  <p class="muted">La unidad del sistema (C:) nunca se muestra. Activa solo las unidades que quieras publicar.</p>
+                </div>
+                <button class="btn" id="btn-refresh-drives" type="button">
+                  <svg class="ico"><use href="#i-refresh" /></svg> Buscar unidades
+                </button>
+              </div>
+              <div id="admin-drive-list"></div>
+            </div>
+
+            <div id="admin-panel-system" hidden>
+              <div class="card-grid">
+                <div class="card">
+                  <h3>Sistema</h3>
+                  <p class="muted">Comprobaciones automáticas y correcciones rápidas.</p>
+                  <div id="admin-checks" class="diag-list"></div>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px">
+                    <button class="btn" id="btn-clean-tmp" type="button">Limpiar temporales</button>
+                    <button class="btn" id="btn-prune-shares" type="button">Revisar enlaces</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <h3>Servidor</h3>
+                  <p class="muted">Datos de esta instalación.</p>
+                  <div class="stat-grid" id="admin-stats"></div>
+                  <dl class="kv" id="admin-info" style="margin-top: 14px"></dl>
+                </div>
+                <div class="card">
+                  <h3>Actualizaciones</h3>
+                  <p class="muted">La nueva versión se descarga e instala desde aquí, sin salir de MyCloud.</p>
+                  <dl class="kv" id="admin-update-info"></dl>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px">
+                    <button class="btn" id="btn-check-update" type="button">
+                      <svg class="ico"><use href="#i-refresh" /></svg> Buscar actualización
+                    </button>
+                    <button class="btn primary" id="btn-install-update" type="button" hidden>Instalar y reiniciar</button>
+                  </div>
+                  <div class="meter" id="update-progress" hidden><i style="width: 0"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="admin-panel-logs" class="card" hidden>
+              <div class="admin-head">
+                <div class="admin-head-text">
+                  <h2>Registro</h2>
+                  <p class="muted">Accesos, cambios, avisos y errores de la plataforma. Sirve para localizar y corregir problemas.</p>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <select id="log-level" class="select-sm">
+                    <option value="">Todo</option>
+                    <option value="error">Errores</option>
+                    <option value="warn">Avisos</option>
+                    <option value="info">Actividad</option>
+                  </select>
+                  <input id="log-search" type="search" placeholder="Buscar en el registro" class="input-sm" />
+                  <button class="btn" id="btn-refresh-logs" type="button">
+                    <svg class="ico"><use href="#i-refresh" /></svg> Actualizar
+                  </button>
+                  <button class="btn danger" id="btn-clear-logs" type="button">Vaciar</button>
+                </div>
+              </div>
+              <div id="admin-log-summary" class="log-summary"></div>
+              <div id="admin-log-list" class="log-list"></div>
             </div>
           </section>
         </div>

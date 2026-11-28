@@ -22,9 +22,23 @@ export const PUBLIC_BASE_URL = (process.env.MYCLOUD_BASE_URL || '').replace(/\/+
 export const APP_NAME = process.env.MYCLOUD_NAME || 'MyCloud';
 export const ENV_PASSWORD = process.env.MYCLOUD_PASSWORD || '';
 
+/** Versión instalada (la de package.json). */
+export const VERSION = (() => {
+  try {
+    return String(JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version || '0.0.0');
+  } catch {
+    return '0.0.0';
+  }
+})();
+
+// Actualizaciones: manifiesto JSON propio (nunca se abre GitHub en el navegador).
+export const UPDATE_URL = (process.env.MYCLOUD_UPDATE_URL || '').trim();
+export const UPDATE_CHECK_MS = Math.max(1, Number(process.env.MYCLOUD_UPDATE_HOURS) || 6) * 60 * 60 * 1000;
+
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const SHARE_TICKET_TTL_MS = 12 * 60 * 60 * 1000;
 export const MIN_PASSWORD_LENGTH = 8;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'tmp'), { recursive: true });
+fs.mkdirSync(path.join(DATA_DIR, 'updates'), { recursive: true });

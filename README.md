@@ -1,12 +1,17 @@
 # MyCloud
 
-Tu propio panel de archivos al estilo Nextcloud, ejecutándose en tu PC. Navega los discos de tu equipo, sube, descarga, renombra y comparte archivos con enlaces protegidos por contraseña y con una URL de descarga directa.
+Tu propio panel de archivos al estilo Nextcloud, ejecutándose en tu PC. Navega las
+unidades de tu equipo, sube, descarga, renombra y comparte archivos con enlaces
+protegidos por contraseña, con usuarios y roles, panel de administración, registro
+de actividad y actualizaciones que se instalan desde la propia app.
 
 - **Sin dependencias**: solo Node.js 20 o superior. Nada que instalar con `npm install`.
-- **Discos reales**: detecta automáticamente las unidades (`C:`, `D:`, …) y su espacio libre.
+- **Interfaz oscura** (con interruptor al tema claro) y adaptada a móvil.
+- **Unidades reales**: detecta los discos conectados y **nunca muestra la unidad del sistema** (`C:`).
+- **Usuarios con roles**: administrador, moderador e invitado; fijos o temporales.
 - **Enlaces compartidos**: contraseña opcional, caducidad y límite de descargas.
-- **URL de descarga directa**: cada enlace incluye `/s/<token>/download` para pegar donde quieras.
-- **Acceso remoto**: funciona detrás de cualquier túnel o proxy (Cloudflare Tunnel, Tailscale…), con tu dominio.
+- **Registro**: accesos, cambios, avisos y errores de la plataforma en una pestaña.
+- **Actualizaciones dentro de la app**: aviso, descarga e instalación sin salir de MyCloud.
 
 ---
 
@@ -18,13 +23,57 @@ node server/index.js
 npm start
 ```
 
-Abre <http://127.0.0.1:8090>. La primera vez te pedirá **crear la contraseña de administrador**; esa contraseña protege el acceso a todos tus discos, así que guárdala bien.
+Abre <http://127.0.0.1:8090>. La primera vez te pedirá **crear el usuario
+administrador** (usuario + contraseña): ese usuario gestiona todo lo demás.
 
 Para desarrollo con recarga automática del servidor:
 
 ```bash
 npm run dev
 ```
+
+---
+
+## Usuarios y roles
+
+| Rol | Puede | No puede |
+| --- | --- | --- |
+| **Administrador** | Todo: archivos, enlaces, usuarios, unidades visibles, diagnóstico y actualizaciones | — |
+| **Moderador** | Navegar, subir, crear carpetas, renombrar, borrar y crear/revocar enlaces | Gestionar usuarios, unidades ni ajustes del sistema |
+| **Invitado** | Navegar y descargar | Subir, borrar, renombrar ni compartir |
+
+Cada usuario puede ser:
+
+- **Fijo**: no caduca.
+- **Temporal**: caduca en la fecha y hora que elijas; a partir de ahí no puede
+  entrar y su sesión abierta deja de valer al instante.
+
+Cambiar la contraseña, el rol o el estado de un usuario cierra sus sesiones. Nunca
+se puede quedar el sistema sin un administrador activo, ni quitarte a ti mismo el
+rol o borrar tu propio usuario.
+
+---
+
+## Panel de administración
+
+Sección **Administración** (solo administradores), con cuatro pestañas:
+
+| Pestaña | Qué hace |
+| --- | --- |
+| **Usuarios** | Crear, editar y borrar usuarios; contraseña, rol, tipo y caducidad |
+| **Discos** | Ver todas las unidades detectadas y activar/desactivar cuáles se muestran |
+| **Sistema** | Comprobaciones, limpieza de temporales, revisión de enlaces y estado de la versión |
+| **Registro** | Actividad, avisos y errores, con filtros por nivel y búsqueda; se puede vaciar |
+
+### Unidades: la unidad del sistema no se expone
+
+La unidad donde está Windows (`C:`) **nunca aparece** en el panel, ni en las migas,
+ni por la API: cualquier petición sobre una ruta de esa unidad responde 403. El
+resto de unidades se pueden activar o desactivar en **Administración → Discos**;
+una unidad oculta deja de listarse y sus enlaces públicos dejan de servirse.
+
+Las unidades extraíbles se detectan con PowerShell y se marcan como `EXT`; si
+PowerShell no está disponible se sigue funcionando con la letra de la unidad.
 
 ---
 
@@ -39,15 +88,72 @@ npm run dev
 | `https://tu-dominio/s/<token>` | Página del enlace: pide contraseña si la tiene y muestra el archivo |
 | `https://tu-dominio/s/<token>/download` | Descarga directa (también pide contraseña por cookie) |
 
-Las carpetas compartidas incluyen navegación y descarga de cada archivo. Desde **Compartidos** puedes copiar los enlaces de nuevo o revocarlos al instante.
+Las carpetas compartidas incluyen navegación y descarga de cada archivo. Desde
+**Compartidos** puedes copiar los enlaces de nuevo o revocarlos al instante.
 
 > Los enlaces no exponen nunca la ruta real del disco: solo el nombre del archivo.
 
 ---
 
+## Registro de actividad y problemas
+
+Cada suceso relevante se guarda en `data/logs.json` (últimas 400 entradas):
+
+- `acceso`: entradas, salidas, intentos fallidos (con IP) y cuentas caducadas.
+- `usuarios`, `unidades`, `enlaces`, `mantenimiento`: quién hizo qué.
+- `servidor`: errores 500 con su traza y problemas del sistema de archivos.
+- `cliente`: errores de JavaScript recogidos del navegador.
+- `actualizacion`: comprobaciones, descargas e instalaciones.
+
+Se ven en **Administración → Registro**. Los errores se tiñen de rojo y los avisos
+de ámbar, y el filtro por nivel permite ir directo a lo que hay que arreglar.
+
+---
+
+## Actualizaciones dentro de la app
+
+Cuando hay una versión nueva, al entrar aparece una ventana con las notas y el
+botón **Instalar y reiniciar**. La descarga y la instalación ocurren dentro de
+MyCloud: el navegador no se va a GitHub ni a ninguna otra web, y al terminar la
+página se recarga sola con la versión nueva. Tus `data/` (usuarios, ajustes,
+enlaces y registro) nunca se sobrescriben.
+
+Configura el manifiesto de versiones con una variable de entorno:
+
+```bash
+MYCLOUD_UPDATE_URL=https://tu-servidor/mi-cloud/stable.json node server/index.js
+```
+
+El manifiesto es un JSON pequeño:
+
+```json
+{
+  "version": "1.2.0",
+  "notes": "- Interfaz oscura\n- Registro de actividad\n- Actualizaciones dentro de la app",
+  "file": "mycloud-1.2.0.tar.gz",
+  "sha256": "9f2c…"
+}
+```
+
+- `file` se resuelve contra la URL del manifiesto.
+- El paquete es un `.tar.gz` del proyecto (con `package.json` y `server/` en la
+  raíz o en una carpeta contenedora).
+- Se comprueba el `sha256` antes de instalar; si no coincide, no se toca nada.
+- Se copia sobre la instalación saltando `data/`, `.git`, `node_modules` y `.dev`.
+- El servidor se reinicia solo; la salida del nuevo proceso queda en `data/mycloud.log`.
+
+Las comprobaciones se hacen al arrancar y cada 6 horas
+(`MYCLOUD_UPDATE_HOURS`), y en el momento desde **Administración → Sistema**.
+Sin `MYCLOUD_UPDATE_URL` la app funciona igual y solo muestra que no hay servidor
+de actualizaciones configurado.
+
+---
+
 ## Verlo desde cualquier parte del mundo
 
-MyCloud se ejecuta **en tu PC**, así que para abrirlo desde fuera necesitas publicar el puerto con un túnel. La forma más rápida y sin abrir puertos en el router es **Cloudflare Tunnel**:
+MyCloud se ejecuta **en tu PC**, así que para abrirlo desde fuera necesitas publicar
+el puerto con un túnel. La forma más rápida y sin abrir puertos en el router es
+**Cloudflare Tunnel**:
 
 ```bash
 # 1. Instala cloudflared (Windows)
@@ -57,7 +163,8 @@ winget install --id Cloudflare.cloudflared
 cloudflared tunnel --url http://localhost:8090
 ```
 
-Ese comando imprime una URL `https://algo-random.trycloudflare.com` que ya funciona desde cualquier lugar. Para tener **tu propio dominio**:
+Ese comando imprime una URL `https://algo-random.trycloudflare.com` que ya funciona
+desde cualquier lugar. Para tener **tu propio dominio**:
 
 ```bash
 cloudflared tunnel login
@@ -66,23 +173,29 @@ cloudflared tunnel route dns mycloud cloud.tudominio.com
 cloudflared tunnel run --url http://localhost:8090 mycloud
 ```
 
-Ahora `https://cloud.tudominio.com` sirve tu MyCloud. Cloudflare conserva la cabecera `Host`, así que los enlaces compartidos se generan solos con tu dominio. Si usas otro proxy que no la conserve, arranca con:
+Ahora `https://cloud.tudominio.com` sirve tu MyCloud. Cloudflare conserva la cabecera
+`Host`, así que los enlaces compartidos se generan solos con tu dominio. Si usas otro
+proxy que no la conserve, arranca con:
 
 ```bash
 MYCLOUD_BASE_URL=https://cloud.tudominio.com node server/index.js
 ```
 
-**Alternativas**: Tailscale (`tailscale funnel 8090`), un VPS con Nginx/Caddy como proxy inverso, o abrir el puerto 8090 en el router (menos recomendable: sin HTTPS el tráfico va en claro).
+**Alternativas**: Tailscale (`tailscale funnel 8090`), un VPS con Nginx/Caddy como
+proxy inverso, o abrir el puerto 8090 en el router (menos recomendable: sin HTTPS el
+tráfico va en claro).
 
 ### Acceso por la red local
 
-Por defecto MyCloud escucha solo en `127.0.0.1`. Para entrar desde el móvil u otro equipo de tu casa:
+Por defecto MyCloud escucha solo en `127.0.0.1`. Para entrar desde el móvil u otro
+equipo de tu casa:
 
 ```bash
 HOST=0.0.0.0 node server/index.js
 ```
 
-Windows pedirá permiso de firewall la primera vez. Usa la IP local de tu PC, por ejemplo `http://192.168.1.40:8090`.
+Windows pedirá permiso de firewall la primera vez. Usa la IP local de tu PC, por
+ejemplo `http://192.168.1.40:8090`.
 
 ---
 
@@ -96,10 +209,14 @@ Variables de entorno opcionales:
 | `HOST` | `127.0.0.1` | Interfaz de escucha (`0.0.0.0` para red local) |
 | `MYCLOUD_BASE_URL` | — | Dominio público para los enlaces (`https://cloud.tudominio.com`) |
 | `MYCLOUD_NAME` | `MyCloud` | Nombre mostrado en la API |
-| `MYCLOUD_DATA_DIR` | `./data` | Carpeta de ajustes y metadatos |
-| `MYCLOUD_PASSWORD` | — | Fija la contraseña de administrador y oculta el cambio desde la interfaz |
+| `MYCLOUD_DATA_DIR` | `./data` | Carpeta de ajustes, usuarios, enlaces y registro |
+| `MYCLOUD_PASSWORD` | — | Fija/sincroniza la contraseña del usuario `admin` al arrancar |
+| `MYCLOUD_UPDATE_URL` | — | Manifiesto JSON de actualizaciones |
+| `MYCLOUD_UPDATE_HOURS` | `6` | Cada cuántas horas se busca una versión nueva |
 
-Si olvidas la contraseña, borra `data/settings.json` y vuelve a abrir la web para crear una nueva (los enlaces compartidos creados se conservan).
+Si olvidas la contraseña del administrador, borra `data/users.json` y vuelve a abrir
+la web: el asistente de primer arranque pedirá crear un administrador nuevo (los
+enlaces compartidos se conservan).
 
 ---
 
@@ -107,24 +224,33 @@ Si olvidas la contraseña, borra `data/settings.json` y vuelve a abrir la web pa
 
 ```
 data/
-├── settings.json   # hash scrypt de la contraseña + secreto de sesiones
+├── settings.json   # secreto de sesiones y preferencias (unidades ocultas, tema)
+├── users.json      # usuarios: hash scrypt, rol, tipo y caducidad
 ├── shares.json     # metadatos de los enlaces compartidos
+├── logs.json       # registro de actividad y problemas (400 entradas)
+├── mycloud.log     # salida del servidor tras una actualización
+├── updates/        # paquetes descargados y extracción temporal
 └── tmp/            # subidas en curso
 ```
 
-Nada de esto contiene tus archivos: MyCloud trabaja directamente sobre los discos, sin copiar nada. **Copia de seguridad**: guarda `data/` junto con el proyecto.
+Nada de esto contiene tus archivos: MyCloud trabaja directamente sobre las unidades,
+sin copiar nada. **Copia de seguridad**: guarda `data/` junto con el proyecto.
 
 ---
 
 ## Seguridad
 
-- Contraseña de administrador con **scrypt** y sesiones firmadas con **HMAC-SHA256** (cookie `HttpOnly`, `SameSite=Lax`, `Secure` cuando hay HTTPS).
-- Límite de intentos: 12 por IP cada 15 minutos en el acceso, 15 por IP y enlace cada 10 minutos en enlaces protegidos.
+- Contraseñas con **scrypt** y sesiones firmadas con **HMAC-SHA256** (cookie `HttpOnly`,
+  `SameSite=Lax`, `Secure` cuando hay HTTPS), ligadas al usuario y a su versión.
+- Límite de intentos por IP y usuario en el acceso, y por IP y enlace en los protegidos.
+- La unidad del sistema no es accesible por ninguna ruta, ni siquiera para el administrador.
 - Rutas de los enlaces confinadas a la carpeta compartida (bloqueo de `..` y rutas absolutas).
-- Cabeceras `Content-Security-Policy`, `nosniff` y `no-referrer`.
-- El servidor no permite borrar ni renombrar una unidad completa.
+- Los archivos HTML/SVG se descargan en lugar de abrirse en línea dentro del panel.
+- Las actualizaciones exigen `sha256` y se aplican sobre el código, nunca sobre `data/`.
+- Cabeceras `Content-Security-Policy`, `nosniff`, `no-referrer` y `X-Frame-Options`.
 
-Sirve MyCloud **siempre por HTTPS** (el túnel ya lo hace) y usa una contraseña larga: quien entre tendrá acceso a tus archivos.
+Sirve MyCloud **siempre por HTTPS** (el túnel ya lo hace) y usa contraseñas largas:
+quien entre tendrá acceso a las unidades publicadas.
 
 ---
 
@@ -132,27 +258,33 @@ Sirve MyCloud **siempre por HTTPS** (el túnel ya lo hace) y usa una contraseña
 
 ```
 server/
-├── index.js      # servidor HTTP, rutas y API
-├── auth.js       # contraseñas, sesiones, tickets y límites
+├── index.js      # servidor HTTP, rutas, permisos y API de administración
+├── auth.js       # tickets firmados y límites de intentos
+├── users.js      # usuarios, roles, caducidad, hash y sesiones
+├── state.js      # settings.json (secreto y preferencias)
+├── drives.js     # detección de unidades, tipos y filtrado
+├── logs.js       # registro de actividad y problemas
+├── updater.js    # comprobación, descarga e instalación de versiones
+├── tar.js        # extractor tar.gz sin dependencias
 ├── shares.js     # enlaces compartidos y validaciones
-├── fsutil.js     # discos, listados, rutas seguras, streaming
+├── fsutil.js     # listados, rutas seguras y streaming
 ├── store.js      # persistencia JSON atómica
 └── config.js     # variables de entorno y rutas
 public/
-├── index.html    # dashboard
+├── index.html    # panel
 ├── login.html    # acceso / primera configuración
 ├── share.html    # página pública del enlace
-├── css/app.css
-└── js/           # app.js, login.js, share.js
+├── css/app.css   # tema oscuro/claro
+└── js/           # app.js, login.js, share.js, reporter.js
 ```
 
 ## API (resumen)
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/api/session` | Estado de configuración y sesión |
+| `GET` | `/api/session` | Estado de configuración, usuario, permisos, tema y unidades |
 | `POST` | `/api/setup` · `/api/login` · `/api/logout` · `/api/password` | Acceso y contraseña |
-| `GET` | `/api/drives` · `/api/list?path=` | Discos y carpetas |
+| `GET` | `/api/drives` · `/api/list?path=` | Unidades visibles y carpetas |
 | `POST` | `/api/upload?path=&name=` | Subida (cuerpo = bytes del archivo) |
 | `GET` | `/api/download?path=` · `/api/raw?path=` | Descarga / vista previa (con `Range`) |
 | `POST` | `/api/mkdir` · `/api/rename` · `/api/delete` | Gestión de archivos |
@@ -160,12 +292,33 @@ public/
 | `GET` | `/api/public/:token` · `/api/public/:token/list` | Metadatos públicos |
 | `POST` | `/api/public/:token/unlock` | Desbloquear con contraseña |
 | `GET` | `/s/:token` · `/s/:token/download` | Página y descarga del enlace |
+| `GET` `POST` `PATCH` `DELETE` | `/api/admin/users` | Usuarios (solo administrador) |
+| `GET` `PUT` | `/api/admin/drives` | Unidades visibles |
+| `GET` | `/api/admin/status` | Diagnóstico del servidor |
+| `GET` `DELETE` | `/api/admin/logs` | Registro de actividad |
+| `POST` | `/api/admin/maintenance` | Limpiar temporales / revisar enlaces |
+| `GET` `POST` | `/api/admin/update` · `/api/admin/update/check` · `/api/admin/update/install` | Actualizaciones |
+| `POST` | `/api/client-errors` | Errores del navegador al registro |
 
 ---
 
 ## Límites conocidos
 
-- Descargar una **carpeta completa como ZIP** no está incluido; las carpetas compartidas permiten descargar cada archivo.
+- Descargar una **carpeta completa como ZIP** no está incluido; las carpetas compartidas
+  permiten descargar cada archivo.
 - No hay papelera: eliminar borra directamente del disco (con confirmación).
-- Una sola cuenta de administrador (no multiusuario).
+- El límite de intentos usa `X-Forwarded-For` (necesario detrás de un túnel), así que no
+  protege frente a clientes que falseen esa cabecera.
+- La actualización automática reemplaza archivos del proyecto: si editas el código a
+  mano, esos cambios se perderán al instalar una versión nueva.
 - El PC debe estar encendido y con el túnel activo para el acceso remoto.
+
+## Solución de problemas
+
+- **No aparece una unidad**: conéctala y pulsa *Buscar unidades* en
+  **Administración → Discos** (la detección se cachea 30 s).
+- **Un usuario no puede entrar**: revisa en **Usuarios** si está desactivado o caducado.
+- **Algo falla**: **Administración → Registro**, filtra por *Errores*; ahí está el mensaje,
+  el ámbito y la traza.
+- **El servidor no arranca**: mira la consola o `data/mycloud.log`; el puerto 8090 puede
+  estar ocupado (`PORT=8091 node server/index.js`).

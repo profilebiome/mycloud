@@ -1,8 +1,26 @@
+import { installErrorReporter } from './reporter.js';
+
+installErrorReporter();
+
 /* MyCloud — acceso y configuración inicial */
 
 const card = document.getElementById('auth-card');
 const hostLabel = document.getElementById('auth-host');
 if (hostLabel) hostLabel.textContent = location.host;
+
+function applyTheme(value) {
+  document.documentElement.dataset.theme = value === 'light' ? 'light' : 'dark';
+}
+
+function preferredTheme(sessionTheme) {
+  try {
+    const stored = localStorage.getItem('mycloud-theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    /* sin almacenamiento */
+  }
+  return sessionTheme === 'light' ? 'light' : 'dark';
+}
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -33,16 +51,15 @@ function showError(box, message) {
 function renderLogin() {
   card.innerHTML = '';
   const title = el('h2', { text: 'Iniciar sesión' });
-  const subtitle = el('p', { text: 'Introduce la contraseña de administrador para acceder a tus discos.' });
-  // Campo de usuario oculto: ayuda a los gestores de contraseñas a asociar la
-  // entrada y silencia el aviso de accesibilidad del navegador.
+  const subtitle = el('p', { text: 'Entra con el usuario y la contraseña que te hayan dado.' });
   const username = el('input', {
     type: 'text',
     name: 'username',
-    value: 'admin',
     autocomplete: 'username',
-    hidden: true,
-    readonly: true,
+    placeholder: 'usuario',
+    autocapitalize: 'none',
+    spellcheck: false,
+    required: true,
   });
   const password = el('input', {
     type: 'password',
@@ -54,7 +71,15 @@ function renderLogin() {
   const error = errorBox();
   const submit = el('button', { class: 'btn primary', type: 'submit', text: 'Entrar' });
 
-  const form = el('form', { class: 'stack' }, username, el('label', {}, 'Contraseña', password), error, submit);
+  const form = el(
+    'form',
+    { class: 'stack' },
+    el('label', {}, 'Usuario', username),
+    el('label', {}, 'Contraseña', password),
+    error,
+    submit,
+  );
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.hidden = true;
@@ -65,7 +90,7 @@ function renderLogin() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ password: password.value }),
+        body: JSON.stringify({ username: username.value.trim(), password: password.value }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'No se pudo iniciar sesión');
@@ -79,16 +104,27 @@ function renderLogin() {
   });
 
   card.append(title, subtitle, form);
-  setTimeout(() => password.focus(), 40);
+  setTimeout(() => username.focus(), 40);
 }
 
 function renderSetup() {
   card.innerHTML = '';
-  const title = el('h2', { text: 'Crea tu contraseña' });
+  const title = el('h2', { text: 'Crea tu administrador' });
   const subtitle = el('p', {
-    text: 'Es la primera vez que abres MyCloud. Esta contraseña protege el acceso a todos los archivos de tu equipo, así que guárdala en un lugar seguro.',
+    text: 'Es la primera vez que abres MyCloud. Este usuario administrador protege el acceso a todas las unidades.',
   });
 
+  const username = el('input', {
+    type: 'text',
+    name: 'username',
+    autocomplete: 'username',
+    value: 'admin',
+    placeholder: 'usuario',
+    autocapitalize: 'none',
+    spellcheck: false,
+    minLength: 3,
+    required: true,
+  });
   const password = el('input', {
     type: 'password',
     autocomplete: 'new-password',
@@ -103,21 +139,13 @@ function renderSetup() {
     minLength: 8,
     required: true,
   });
-  const username = el('input', {
-    type: 'text',
-    name: 'username',
-    value: 'admin',
-    autocomplete: 'username',
-    hidden: true,
-    readonly: true,
-  });
   const error = errorBox();
-  const submit = el('button', { class: 'btn primary', type: 'submit', text: 'Crear contraseña y entrar' });
+  const submit = el('button', { class: 'btn primary', type: 'submit', text: 'Crear administrador y entrar' });
 
   const form = el(
     'form',
     { class: 'stack' },
-    username,
+    el('label', {}, 'Usuario', username),
     el('label', {}, 'Contraseña', password),
     el('label', {}, 'Repetir contraseña', repeat),
     error,
@@ -127,6 +155,10 @@ function renderSetup() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.hidden = true;
+    if (username.value.trim().length < 3) {
+      showError(error, 'El usuario debe tener al menos 3 caracteres');
+      return;
+    }
     if (password.value.length < 8) {
       showError(error, 'La contraseña debe tener al menos 8 caracteres');
       return;
@@ -142,7 +174,7 @@ function renderSetup() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ password: password.value }),
+        body: JSON.stringify({ username: username.value.trim(), password: password.value }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'No se pudo configurar');
@@ -150,12 +182,15 @@ function renderSetup() {
     } catch (err) {
       showError(error, err.message);
       submit.disabled = false;
-      submit.textContent = 'Crear contraseña y entrar';
+      submit.textContent = 'Crear administrador y entrar';
     }
   });
 
   card.append(title, subtitle, form);
-  setTimeout(() => password.focus(), 40);
+  setTimeout(() => {
+    username.focus();
+    username.select();
+  }, 40);
 }
 
 async function main() {
@@ -166,6 +201,8 @@ async function main() {
     card.innerHTML = '<p class="auth-error">No se pudo conectar con el servidor de MyCloud.</p>';
     return;
   }
+
+  applyTheme(preferredTheme(session.theme));
 
   if (session.authenticated) {
     location.replace('/');

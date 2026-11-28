@@ -14,9 +14,11 @@ import {
   PUBLIC_BASE_URL,
   PUBLIC_DIR,
   SESSION_TTL_MS,
+  VERSION,
 } from './config.js';
 import {
   SESSION_COOKIE,
+  clientErrorLimiter,
   createShareTicket,
   hasEnvPassword,
   isShareTicketValid,
@@ -60,6 +62,8 @@ import {
 } from './users.js';
 import { allDrives, isVisiblePath, visibleDrives } from './drives.js';
 import { hiddenDrives, setHiddenDrives, theme } from './state.js';
+import { appendLog, clearLogs, listLogs, logSummary, scopes as logScopes } from './logs.js';
+import { checkUpdate, installUpdate, startUpdateChecks, updateState } from './updater.js';
 import {
   allShares,
   checkSharePassword,
@@ -266,6 +270,7 @@ async function handleSetup(req, res) {
   if (isConfigured()) throw new HttpError(409, 'MyCloud ya tiene usuarios configurados');
   const { username, password } = await readJsonBody(req);
   const user = createUser({ username: username || 'admin', password, role: 'admin', kind: 'fijo' });
+  appendLog('info', 'acceso', `Primer administrador creado: ${user.username}`);
   addCookie(res, req, SESSION_COOKIE, createSessionTicket(user), SESSION_TTL_MS);
   json(res, 201, { ok: true, user: publicUser(user) });
 }
@@ -284,13 +289,17 @@ async function handleLogin(req, res) {
 
   const user = findByUsername(username);
   if (!user || !verifyUserPassword(user, password)) {
+    appendLog('warn', 'acceso', `Intento fallido para «${username || '(vacío)'}» desde ${ip}`);
     throw new HttpError(401, 'Usuario o contraseña incorrectos');
   }
   if (!isUsable(user)) {
+    const motivo = user.active === false ? 'cuenta desactivada' : 'cuenta caducada';
+    appendLog('warn', 'acceso', `Acceso rechazado para «${user.username}»: ${motivo}`);
     throw new HttpError(403, user.active === false ? 'Esta cuenta está desactivada' : 'Esta cuenta ha caducado');
   }
   loginLimiter.reset(`${ip}|${username.toLowerCase()}`);
   touchLogin(user);
+  appendLog('info', 'acceso', `Entrada de «${user.username}» (${user.role}) desde ${ip}`);
   addCookie(res, req, SESSION_COOKIE, createSessionTicket(user), SESSION_TTL_MS);
   json(res, 200, { ok: true, user: publicUser(user) });
 }
@@ -301,6 +310,7 @@ async function handleChangePassword(req, res) {
   if (!verifyUserPassword(user, current)) throw new HttpError(401, 'La contraseña actual no es correcta');
   validatePassword(next);
   const updated = setPassword(user.id, next);
+  appendLog('info', 'acceso', `Contraseña actualizada por «${user.username}»`);
   addCookie(res, req, SESSION_COOKIE, createSessionTicket(updated), SESSION_TTL_MS);
   json(res, 200, { ok: true });
 }
@@ -512,12 +522,15 @@ async function handleCreateShare(req, res) {
     maxDownloads: body.maxDownloads,
     owner: user,
   });
+  appendLog('info', 'enlaces', `«${user.username}» compartió «${share.name}»`, share.token);
   json(res, 201, { share: adminShare(share, baseUrl(req)) });
 }
 
 async function handleDeleteShare(req, res, id) {
-  requireUser(req, 'shares:write');
+  const user = requireUser(req, 'shares:write');
+  const share = allShares().find((item) => item.id === id);
   if (!removeShare(id)) throw new HttpError(404, 'El enlace no existe');
+  appendLog('info', 'enlaces', `«${user.username}» revocó el enlace de «${share?.name || id}»`);
   json(res, 200, { ok: true });
 }
 
@@ -648,7 +661,7 @@ async function handleAdminUsers(req, res) {
 }
 
 async function handleAdminCreateUser(req, res) {
-  requireUser(req, 'users:manage');
+  const actor = requireUser(req, 'users:manage');
   const body = await readJsonBody(req);
   const user = createUser({
     username: body.username,
@@ -658,6 +671,7 @@ async function handleAdminCreateUser(req, res) {
     expiresAt: body.expiresAt,
     name: body.name,
   });
+  appendLog('info', 'usuarios', `«${actor.username}» creó a «${user.username}» (${user.role}/${user.kind})`);
   json(res, 201, { user: publicUser(user) });
 }
 
@@ -671,13 +685,17 @@ async function handleAdminUpdateUser(req, res, id) {
     throw new HttpError(400, 'No puedes desactivar tu propio usuario');
   }
   const user = updateUser(id, body);
+  const changes = Object.keys(body).filter((key) => key !== 'password');
+  if (body.password) changes.push('password');
+  appendLog('info', 'usuarios', `«${actor.username}» editó a «${user.username}» (${changes.join(', ')})`);
   json(res, 200, { user: publicUser(user) });
 }
 
 async function handleAdminDeleteUser(req, res, id) {
   const actor = requireUser(req, 'users:manage');
   if (id === actor.id) throw new HttpError(400, 'No puedes borrar tu propio usuario');
-  deleteUser(id);
+  const removed = deleteUser(id);
+  appendLog('info', 'usuarios', `«${actor.username}» eliminó a «${removed.username}»`);
   json(res, 200, { ok: true });
 }
 
@@ -688,11 +706,20 @@ async function handleAdminDrives(req, res) {
 }
 
 async function handleAdminSetDrives(req, res) {
-  requireUser(req, 'drives:manage');
+  const actor = requireUser(req, 'drives:manage');
   const body = await readJsonBody(req);
   if (!Array.isArray(body.hidden)) throw new HttpError(400, 'Falta la lista de unidades ocultas');
   const hidden = setHiddenDrives(body.hidden);
   const drives = await allDrives({ fresh: true });
+  appendLog(
+    'info',
+    'unidades',
+    `«${actor.username}» actualizó las unidades visibles`,
+    drives
+      .filter((drive) => drive.visible)
+      .map((drive) => drive.name)
+      .join(', ') || 'ninguna',
+  );
   json(res, 200, { drives, hidden });
 }
 
@@ -752,20 +779,20 @@ async function handleAdminStatus(req, res) {
     id: 'shares',
     level: missingShares.length ? 'warn' : 'ok',
     label: missingShares.length
-      ? `${missingShares.length} enlace(s) apuntan a archivos que ya no existen`
-      : `${shares.length} enlace(s) correctos`,
-    detail: expiredShares.length ? `${expiredShares.length} caducado(s)` : '',
+      ? `${missingShares.length} ${missingShares.length === 1 ? 'enlace apunta' : 'enlaces apuntan'} a archivos que ya no existen`
+      : `${shares.length} ${shares.length === 1 ? 'enlace correcto' : 'enlaces correctos'}`,
+    detail: expiredShares.length ? `${expiredShares.length} ${expiredShares.length === 1 ? 'caducado' : 'caducados'}` : '',
   });
   checks.push({
     id: 'tmp',
     level: tmp.files ? 'warn' : 'ok',
-    label: tmp.files ? `${tmp.files} archivo(s) temporal(es) sin terminar` : 'Sin archivos temporales',
+    label: tmp.files ? `${tmp.files} ${tmp.files === 1 ? 'archivo temporal' : 'archivos temporales'} sin terminar` : 'Sin archivos temporales',
     detail: tmp.files ? `${Math.round(tmp.bytes / 1024)} KB` : '',
   });
   checks.push({
     id: 'users',
     level: expiredUsers.length ? 'warn' : 'ok',
-    label: `${users.length} usuario(s) · ${expiredUsers.length} caducado(s) o desactivado(s)`,
+    label: `${users.length} ${users.length === 1 ? 'usuario' : 'usuarios'} · ${expiredUsers.length} ${expiredUsers.length === 1 ? 'caducado o desactivado' : 'caducados o desactivados'}`,
     detail: '',
   });
 
@@ -773,6 +800,7 @@ async function handleAdminStatus(req, res) {
   json(res, 200, {
     app: {
       name: APP_NAME,
+      version: VERSION,
       node: process.version,
       platform: platformLabel(),
       hostname: os.hostname(),
@@ -789,31 +817,91 @@ async function handleAdminStatus(req, res) {
       expiredShares: expiredShares.length,
       expiredUsers: expiredUsers.length,
       tmpFiles: tmp.files,
+      logErrors: logSummary().error,
     },
     checks,
     storage: usage,
     theme: theme(),
+    update: updateState(),
+    logs: logSummary(),
   });
 }
 
 async function handleAdminMaintenance(req, res) {
-  requireUser(req, 'system:manage');
+  const actor = requireUser(req, 'system:manage');
   const body = await readJsonBody(req);
   const action = String(body.action || '');
   if (action === 'clean-tmp') {
     const dir = path.join(DATA_DIR, 'tmp');
     const names = await fsp.readdir(dir).catch(() => []);
     await Promise.all(names.map((name) => fsp.rm(path.join(dir, name), { recursive: true, force: true }).catch(() => {})));
+    appendLog('info', 'mantenimiento', `«${actor.username}» limpió ${names.length} temporal(es)`);
     json(res, 200, { ok: true, removed: names.length });
     return;
   }
   if (action === 'prune-shares') {
     const broken = allShares().filter((share) => !shareState(share).exists || shareState(share).expired);
     for (const share of broken) removeShare(share.id);
+    appendLog('info', 'mantenimiento', `«${actor.username}» eliminó ${broken.length} enlace(s) roto(s)`);
     json(res, 200, { ok: true, removed: broken.length });
     return;
   }
   throw new HttpError(400, 'Acción de mantenimiento desconocida');
+}
+
+/* ------------------------------- registro --------------------------------- */
+
+async function handleAdminLogs(req, res, url) {
+  requireUser(req, 'system:manage');
+  const entries = listLogs({
+    level: url.searchParams.get('level') || '',
+    scope: url.searchParams.get('scope') || '',
+    query: url.searchParams.get('q') || '',
+    limit: url.searchParams.get('limit') || 200,
+  });
+  json(res, 200, { entries, summary: logSummary(), scopes: logScopes() });
+}
+
+async function handleAdminClearLogs(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  const removed = clearLogs();
+  appendLog('info', 'registro', `«${actor.username}» vació el registro (${removed} entrada(s))`);
+  json(res, 200, { ok: true, removed });
+}
+
+async function handleClientError(req, res) {
+  const limit = clientErrorLimiter.hit(clientIp(req));
+  if (!limit.allowed) {
+    json(res, 429, { ok: false });
+    return;
+  }
+  const body = await readJsonBody(req, 20 * 1024);
+  const message = String(body.message || 'Error del navegador').slice(0, 300);
+  const where = [body.source, body.line ? `${body.line}:${body.column || 0}` : '', body.url]
+    .filter(Boolean)
+    .join(' · ');
+  appendLog('error', 'cliente', message, [where, body.stack].filter(Boolean).join('\n').slice(0, 2000));
+  json(res, 202, { ok: true });
+}
+
+/* ---------------------------- actualizaciones ----------------------------- */
+
+async function handleAdminUpdate(req, res) {
+  requireUser(req, 'system:manage');
+  json(res, 200, updateState());
+}
+
+async function handleAdminCheckUpdate(req, res) {
+  requireUser(req, 'system:manage');
+  const state = await checkUpdate();
+  json(res, 200, state);
+}
+
+async function handleAdminInstallUpdate(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  const state = installUpdate();
+  appendLog('info', 'actualizacion', `«${actor.username}» inició la instalación de la versión ${state.manifest?.version || ''}`);
+  json(res, 202, state);
 }
 
 /* -------------------------------- despacho -------------------------------- */
@@ -830,6 +918,8 @@ const API_ROUTES = [
     path: /^\/api\/logout$/,
     methods: ['POST'],
     run: ({ req, res }) => {
+      const user = currentUser(req);
+      if (user) appendLog('info', 'acceso', `Salida de «${user.username}»`);
       clearCookie(res, req, SESSION_COOKIE);
       json(res, 200, { ok: true });
     },
@@ -881,6 +971,20 @@ const API_ROUTES = [
     methods: ['POST'],
     run: ({ req, res }) => handleAdminMaintenance(req, res),
   },
+  { path: /^\/api\/admin\/logs$/, methods: ['GET'], run: ({ req, res, url }) => handleAdminLogs(req, res, url) },
+  { path: /^\/api\/admin\/logs$/, methods: ['DELETE'], run: ({ req, res }) => handleAdminClearLogs(req, res) },
+  { path: /^\/api\/admin\/update$/, methods: ['GET'], run: ({ req, res }) => handleAdminUpdate(req, res) },
+  {
+    path: /^\/api\/admin\/update\/check$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminCheckUpdate(req, res),
+  },
+  {
+    path: /^\/api\/admin\/update\/install$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminInstallUpdate(req, res),
+  },
+  { path: /^\/api\/client-errors$/, methods: ['POST'], run: ({ req, res }) => handleClientError(req, res) },
 
   {
     path: /^\/api\/public\/([A-Za-z0-9_-]+)$/,
@@ -962,10 +1066,16 @@ async function handleRequest(req, res) {
 const server = http.createServer((req, res) => {
   handleRequest(req, res).catch((err) => {
     // Los errores del sistema de archivos se traducen a 4xx con un mensaje
-    // entendible; solo lo realmente inesperado se registra como 500.
+    // entendible; solo lo realmente inesperado se registra como error.
     const httpErr = err instanceof HttpError ? err : httpErrorFrom(err);
     const status = Number.isInteger(httpErr.status) && httpErr.status >= 400 && httpErr.status < 600 ? httpErr.status : 500;
-    if (status >= 500) console.error('[mycloud]', err);
+    const route = String(req.url || '').split('?')[0];
+    if (status >= 500) {
+      appendLog('error', 'servidor', `${req.method} ${route} → ${status}: ${httpErr.message}`, err?.stack || '');
+    } else if (!(err instanceof HttpError)) {
+      // 4xx que vienen de un fallo del sistema de archivos, no de una regla.
+      appendLog('warn', 'servidor', `${req.method} ${route} → ${status}: ${httpErr.message}`);
+    }
     if (res.headersSent || res.writableEnded) {
       res.destroy();
       return;
@@ -1019,9 +1129,11 @@ server.listen(PORT, HOST, () => {
   console.log(`[${APP_NAME}] escuchando en http://${host}:${PORT}`);
   console.log(`[${APP_NAME}] proceso ${process.pid}`);
   console.log(`[${APP_NAME}] datos en ${DATA_DIR}`);
-  console.log(`[${APP_NAME}] ${usersCount()} usuario(s) configurado(s)`);
+  console.log(`[${APP_NAME}] ${usersCount()} usuario(s) · versión ${VERSION}`);
   if (!isConfigured()) console.log(`[${APP_NAME}] primera vez: abre la web y crea el usuario administrador`);
+  appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en http://${host}:${PORT}`);
   cleanTmpDir();
+  startUpdateChecks();
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

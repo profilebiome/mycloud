@@ -88,3 +88,5 @@ export function createLimiter({ max, windowMs }) {
 
 export const loginLimiter = createLimiter({ max: 12, windowMs: 15 * 60 * 1000 });
 export const shareLimiter = createLimiter({ max: 15, windowMs: 10 * 60 * 1000 });
+/** Errores que reporta el navegador: unas pocas por IP y ventana bastan. */
+export const clientErrorLimiter = createLimiter({ max: 20, windowMs: 5 * 60 * 1000 });

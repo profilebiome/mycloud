@@ -1,5 +1,9 @@
 /* MyCloud — cliente del panel de archivos */
 
+import { installErrorReporter } from './reporter.js';
+
+installErrorReporter();
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
@@ -18,6 +22,8 @@ const KIND_ICON = {
 
 const state = {
   session: null,
+  user: null,
+  permissions: [],
   view: 'files',
   path: '',
   parent: null,
@@ -26,10 +32,25 @@ const state = {
   shares: [],
   hostname: '',
   platform: '',
+  platformLabel: '',
+  theme: 'dark',
   sort: { key: 'name', dir: 1 },
   filter: '',
   loading: false,
+  admin: { tab: 'users', users: [], drives: [], status: null },
 };
+
+function can(permission) {
+  return state.permissions.includes(permission);
+}
+
+const ROLE_LABEL = { admin: 'Administrador', moderador: 'Moderador', invitado: 'Invitado' };
+const KIND_LABEL = { fijo: 'Fijo', temporal: 'Temporal' };
+
+function initials(text) {
+  const clean = String(text || '?').trim();
+  return clean.slice(0, 2).toUpperCase();
+}
 
 /* --------------------------------- utils ---------------------------------- */
 
@@ -221,6 +242,7 @@ function setView(view) {
   $('#view-files').hidden = view !== 'files';
   $('#view-shares').hidden = view !== 'shares';
   $('#view-settings').hidden = view !== 'settings';
+  $('#view-admin').hidden = view !== 'admin';
   $('#files-actions').hidden = view !== 'files';
   $('#filter').parentElement.hidden = view !== 'files';
   $('#btn-back').hidden = view !== 'files';
@@ -236,8 +258,21 @@ function route() {
     return;
   }
   if (hash === 'shares') {
+    if (!can('shares:read')) {
+      navigate('');
+      return;
+    }
     setView('shares');
     loadShares();
+    return;
+  }
+  if (hash === 'admin') {
+    if (!can('users:manage')) {
+      navigate('');
+      return;
+    }
+    setView('admin');
+    loadAdmin();
     return;
   }
   if (hash === 'settings') {
@@ -279,7 +314,7 @@ function renderSidebarDrives() {
   const list = $('#drive-list');
   list.innerHTML = '';
   if (!state.drives.length) {
-    list.append(el('div', { class: 'file-sub', text: 'No se detectaron discos' }));
+    list.append(el('div', { class: 'file-sub', text: 'Sin unidades disponibles' }));
     return;
   }
   for (const drive of state.drives) {
@@ -291,10 +326,11 @@ function renderSidebarDrives() {
     meta.append(
       el('span', {
         class: 'drive-free',
-        text: drive.free != null ? `${formatBytes(drive.free)} libres` : '—',
+        text: `${drive.name} · ${drive.free != null ? `${formatBytes(drive.free)} libres` : '—'}`,
       }),
     );
     btn.append(meta);
+    if (drive.external) btn.append(el('span', { class: 'drive-ext', text: 'EXT' }));
     btn.addEventListener('click', () => navigate(drive.path));
     list.append(btn);
   }
@@ -508,11 +544,11 @@ function buildRow(entry) {
       actions.append(link);
     }
 
-    actions.append(
-      iconButton('share', 'Compartir', () => openShareModal(entry)),
-      iconButton('edit', 'Renombrar', () => openRenameModal(entry)),
-      iconButton('trash', 'Eliminar', () => openDeleteModal(entry), 'danger'),
-    );
+    if (can('shares:write')) actions.append(iconButton('share', 'Compartir', () => openShareModal(entry)));
+    if (can('files:write')) {
+      actions.append(iconButton('edit', 'Renombrar', () => openRenameModal(entry)));
+      actions.append(iconButton('trash', 'Eliminar', () => openDeleteModal(entry), 'danger'));
+    }
   }
 
   actionsCell.append(actions);
@@ -892,13 +928,644 @@ function confirmRemoveShare(share) {
   });
 }
 
+/* ------------------------------ administración ---------------------------- */
+
+const PERMISSION_LABEL = {
+  'files:read': 'Leer archivos',
+  'files:write': 'Modificar archivos',
+  'shares:read': 'Ver enlaces',
+  'shares:write': 'Gestionar enlaces',
+  'users:manage': 'Gestionar usuarios',
+  'drives:manage': 'Configurar unidades',
+  'system:manage': 'Diagnóstico y mantenimiento',
+};
+
+function toDatetimeLocal(ms) {
+  if (!ms) return '';
+  const date = new Date(ms);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromDatetimeLocal(value) {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function switchAdminTab(tab) {
+  state.admin.tab = tab;
+  $$('#admin-tabs .tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tab));
+  $('#admin-panel-users').hidden = tab !== 'users';
+  $('#admin-panel-drives').hidden = tab !== 'drives';
+  $('#admin-panel-system').hidden = tab !== 'system';
+  $('#admin-panel-logs').hidden = tab !== 'logs';
+}
+
+async function loadAdmin() {
+  switchAdminTab(state.admin.tab);
+  await Promise.all([loadAdminUsers(), loadAdminDrives(), loadAdminStatus(), loadAdminLogs()]);
+}
+
+function userRow(user) {
+  const row = el('tr', {});
+  const isSelf = state.user && user.id === state.user.id;
+
+  const whoCell = el('td');
+  const who = el('div', { class: 'user-cell' });
+  who.append(el('span', { class: 'mini-avatar', text: initials(user.name || user.username) }));
+  const text = el('div', { class: 'user-cell-text' });
+  text.append(el('strong', { text: user.username }));
+  text.append(el('span', { text: isSelf ? 'Tú · esta sesión' : user.name || user.username }));
+  who.append(text);
+  whoCell.append(who);
+
+  const roleCell = el('td');
+  roleCell.append(el('span', { class: `role-badge ${user.role}`, text: ROLE_LABEL[user.role] || user.role }));
+
+  const kindCell = el('td');
+  const dotClass = user.expired ? 'dot off' : user.active === false ? 'dot off' : user.kind === 'temporal' ? 'dot warn' : 'dot';
+  const kindText = user.expired
+    ? `${KIND_LABEL[user.kind] || user.kind} · caducado`
+    : user.active === false
+      ? 'Desactivado'
+      : KIND_LABEL[user.kind] || user.kind;
+  const kind = el('span', { class: 'kind-chip' }, el('i', { class: dotClass }), kindText);
+  kindCell.append(kind);
+
+  const expiresCell = el('td');
+  expiresCell.textContent = user.kind === 'temporal' && user.expiresAt ? formatDate(user.expiresAt) : 'No caduca';
+
+  const accessCell = el('td');
+  accessCell.textContent = user.lastLoginAt ? formatDate(user.lastLoginAt) : 'Nunca';
+
+  const actionsCell = el('td');
+  const actions = el('div', { class: 'row-actions' });
+  actions.append(iconButton('edit', 'Editar usuario', () => openUserModal(user)));
+  if (!isSelf) actions.append(iconButton('trash', 'Eliminar usuario', () => confirmDeleteUser(user), 'danger'));
+  actionsCell.append(actions);
+
+  row.append(whoCell, roleCell, kindCell, expiresCell, accessCell, actionsCell);
+  return row;
+}
+
+async function loadAdminUsers() {
+  const tbody = $('#admin-user-list');
+  tbody.innerHTML = '';
+  try {
+    const data = await api('/api/admin/users');
+    state.admin.users = data.users || [];
+  } catch (err) {
+    toast(err.message, 'error');
+    return;
+  }
+  if (!state.admin.users.length) {
+    tbody.append(el('tr', {}, el('td', { colspan: '6', class: 'file-sub', text: 'No hay usuarios.' })));
+    return;
+  }
+  for (const user of state.admin.users) tbody.append(userRow(user));
+}
+
+function openUserModal(existing = null) {
+  const creating = !existing;
+  const username = el('input', { type: 'text', value: existing?.username || '', placeholder: 'usuario', autocomplete: 'off' });
+  const name = el('input', { type: 'text', value: existing?.name && existing.name !== existing.username ? existing.name : '', placeholder: 'Nombre visible (opcional)' });
+  const password = el('input', {
+    type: 'password',
+    placeholder: creating ? 'Contraseña (mínimo 8)' : 'Nueva contraseña (vacío = no cambiar)',
+    autocomplete: 'new-password',
+  });
+  const role = el('select', {});
+  for (const [value, label] of Object.entries(ROLE_LABEL)) {
+    role.append(el('option', { value, text: label }));
+  }
+  role.value = existing?.role || 'invitado';
+
+  const kind = el('select', {});
+  for (const [value, label] of Object.entries(KIND_LABEL)) {
+    kind.append(el('option', { value, text: label }));
+  }
+  kind.value = existing?.kind || 'fijo';
+
+  const expiry = el('input', { type: 'datetime-local', value: existing?.expiresAt ? toDatetimeLocal(existing.expiresAt) : '' });
+  const expiryField = field('Caduca el', expiry, 'Solo para usuarios temporales');
+  const active = el('input', { type: 'checkbox' });
+  active.checked = existing ? existing.active !== false : true;
+  const activeRow = el('label', { class: 'check-row' }, active, 'Cuenta activa');
+
+  const syncExpiry = () => {
+    const temporal = kind.value === 'temporal';
+    expiryField.hidden = !temporal;
+    if (temporal && !expiry.value) {
+      expiry.value = toDatetimeLocal(Date.now() + 7 * 24 * 3600 * 1000);
+    }
+  };
+  kind.addEventListener('change', syncExpiry);
+  syncExpiry();
+
+  const body = [
+    el('div', { class: 'form-grid' },
+      el('div', { class: 'full' }, field('Usuario', username, 'Letras, números, punto, guion y guion bajo')),
+      el('div', { class: 'full' }, field('Nombre visible', name)),
+      el('div', { class: 'full' }, field(creating ? 'Contraseña' : 'Contraseña nueva', password)),
+      field('Rol', role),
+      field('Tipo', kind),
+      el('div', { class: 'full' }, expiryField),
+      el('div', { class: 'full' }, activeRow),
+    ),
+  ];
+
+  modal({
+    title: creating ? 'Nuevo usuario' : `Editar “${existing.username}”`,
+    subtitle: creating ? 'Define el acceso y si la cuenta caduca.' : 'Los cambios de rol o contraseña cierran sus sesiones.',
+    wide: true,
+    body,
+    actions: [
+      { label: 'Cancelar', onClick: closeModal },
+      {
+        label: creating ? 'Crear usuario' : 'Guardar cambios',
+        primary: true,
+        onClick: async (btn) => {
+          btn.disabled = true;
+          const payload = {
+            username: username.value.trim(),
+            name: name.value.trim() || null,
+            role: role.value,
+            kind: kind.value,
+            expiresAt: kind.value === 'temporal' ? fromDatetimeLocal(expiry.value) : null,
+          };
+          if (password.value) payload.password = password.value;
+          if (!creating) payload.active = active.checked;
+          try {
+            if (creating) await api('/api/admin/users', { method: 'POST', body: payload });
+            else await api(`/api/admin/users/${existing.id}`, { method: 'PATCH', body: payload });
+            closeModal();
+            toast(creating ? 'Usuario creado' : 'Usuario actualizado', 'ok');
+            loadAdminUsers();
+          } catch (err) {
+            toast(err.message, 'error');
+            btn.disabled = false;
+          }
+        },
+      },
+    ],
+  });
+  setTimeout(() => username.focus(), 40);
+}
+
+function confirmDeleteUser(user) {
+  modal({
+    title: `Eliminar “${user.username}”`,
+    subtitle: 'El usuario perderá el acceso inmediatamente. Los archivos y enlaces no se modifican.',
+    body: [el('div', { class: 'file-sub', text: `${ROLE_LABEL[user.role] || user.role} · ${user.kind === 'temporal' ? 'temporal' : 'fijo'}` })],
+    actions: [
+      { label: 'Cancelar', onClick: closeModal },
+      {
+        label: 'Eliminar usuario',
+        danger: true,
+        onClick: async (btn) => {
+          btn.disabled = true;
+          try {
+            await api(`/api/admin/users/${user.id}`, { method: 'DELETE' });
+            closeModal();
+            toast('Usuario eliminado', 'ok');
+            loadAdminUsers();
+          } catch (err) {
+            toast(err.message, 'error');
+            btn.disabled = false;
+          }
+        },
+      },
+    ],
+  });
+}
+
+async function loadAdminDrives(fresh = false) {
+  const list = $('#admin-drive-list');
+  list.innerHTML = '';
+  list.append(el('div', { class: 'boot', html: '<span class="spinner"></span>' }));
+  try {
+    const data = await api(`/api/admin/drives${fresh ? '?fresh=1' : ''}`);
+    state.admin.drives = data.drives || [];
+  } catch (err) {
+    toast(err.message, 'error');
+    list.innerHTML = '';
+    list.append(el('div', { class: 'file-sub', text: err.message }));
+    return;
+  }
+  list.innerHTML = '';
+  if (!state.admin.drives.length) {
+    list.append(el('div', { class: 'file-sub', text: 'No se detectaron unidades.' }));
+    return;
+  }
+  for (const drive of state.admin.drives) {
+    const line = el('div', { class: 'drive-line' });
+    line.append(el('span', { class: 'drive-badge lg', text: drive.name.replace(/[:\\/]/g, '').slice(0, 2) }));
+    const text = el('span', { class: 'drive-line-text' });
+    const title = el('b', { text: drive.label || drive.name });
+    const detail = el('span');
+    const parts = [drive.name, drive.type];
+    if (drive.total != null) parts.push(`${formatBytes(drive.free)} libres de ${formatBytes(drive.total)}`);
+    if (drive.system) parts.push('unidad del sistema');
+    detail.textContent = parts.join(' · ');
+    text.append(title, detail);
+    line.append(text);
+
+    if (drive.system) {
+      line.append(el('span', { class: 'badge off', text: 'Bloqueada' }));
+      const toggle = el('button', { class: 'switch', type: 'button', disabled: true, title: 'La unidad del sistema no se puede mostrar' });
+      line.append(toggle);
+    } else {
+      const toggle = el('button', {
+        class: `switch${drive.visible ? ' on' : ''}`,
+        type: 'button',
+        title: drive.visible ? 'Ocultar esta unidad' : 'Mostrar esta unidad',
+        'aria-pressed': String(Boolean(drive.visible)),
+      });
+      toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        const hidden = state.admin.drives
+          .filter((item) => (item.root === drive.root ? drive.visible : !item.visible))
+          .map((item) => item.root);
+        try {
+          const data = await api('/api/admin/drives', { method: 'PUT', body: { hidden } });
+          state.admin.drives = data.drives || [];
+          renderDriveToggles();
+          toast(drive.visible ? 'Unidad oculta' : 'Unidad visible', 'ok');
+          loadDrives();
+        } catch (err) {
+          toast(err.message, 'error');
+          toggle.disabled = false;
+        }
+      });
+      line.append(el('span', { class: `badge ${drive.visible ? '' : 'off'}`, text: drive.visible ? 'Visible' : 'Oculta' }));
+      line.append(toggle);
+    }
+    list.append(line);
+  }
+}
+
+function renderDriveToggles() {
+  loadAdminDrives();
+}
+
+async function loadAdminStatus() {
+  let status;
+  try {
+    status = await api('/api/admin/status');
+  } catch (err) {
+    toast(err.message, 'error');
+    return;
+  }
+  state.admin.status = status;
+
+  const checks = $('#admin-checks');
+  checks.innerHTML = '';
+  for (const check of status.checks) {
+    const item = el('div', { class: 'diag-item' });
+    item.append(el('i', { class: `dot${check.level === 'warn' ? ' warn' : check.level === 'error' ? ' off' : ''}` }));
+    const text = el('div', { class: 'diag-text' });
+    text.append(el('span', { text: check.label }));
+    if (check.detail) text.append(el('span', { text: check.detail }));
+    item.append(text);
+    checks.append(item);
+  }
+
+  const stats = $('#admin-stats');
+  stats.innerHTML = '';
+  const entries = [
+    [status.counts.users, 'usuarios'],
+    [status.counts.shares, 'enlaces'],
+    [status.counts.tmpFiles, 'temporales'],
+    [status.counts.expiredUsers, 'caducados'],
+  ];
+  for (const [value, label] of entries) {
+    stats.append(el('div', { class: 'stat' }, el('b', { text: String(value) }), el('span', { text: label })));
+  }
+
+  const info = $('#admin-info');
+  info.innerHTML = '';
+  const rows = [
+    ['Servidor', `${status.app.hostname} · ${status.app.platform}`],
+    ['Versión', status.app.version],
+    ['Node', status.app.node],
+    ['Activo desde', `${Math.floor(status.app.uptimeSeconds / 60)} min`],
+    ['URL base', status.app.baseUrl],
+    ['Datos', status.app.dataDir],
+    ['Disco', status.storage?.total ? `${formatBytes(status.storage.free)} libres de ${formatBytes(status.storage.total)}` : '—'],
+  ];
+  for (const [key, value] of rows) {
+    info.append(el('dt', { text: key }));
+    info.append(el('dd', { text: value }));
+  }
+
+  if (status.update) renderUpdate(status.update);
+  if (status.logs) renderLogSummary(status.logs);
+}
+
+/* --------------------------------- registro -------------------------------- */
+
+const LEVEL_LABEL = { error: 'Error', warn: 'Aviso', info: 'Actividad' };
+
+function logTime(ms) {
+  if (!ms) return '—';
+  const date = new Date(ms);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function renderLogSummary(summary) {
+  const box = $('#admin-log-summary');
+  if (!box || !summary) return;
+  box.innerHTML = '';
+  box.append(
+    el('span', { text: `${summary.total} entrada${summary.total === 1 ? '' : 's'}` }),
+    el('span', { class: `badge${summary.error ? ' danger' : ' off'}`, text: `${summary.error} error${summary.error === 1 ? '' : 'es'}` }),
+    el('span', { class: 'badge warn', text: `${summary.warn} aviso${summary.warn === 1 ? '' : 's'}` }),
+    el('span', { class: 'badge', text: `${summary.info} de actividad` }),
+    el('span', { class: 'muted', text: summary.lastAt ? `último: ${formatDate(summary.lastAt)}` : 'sin actividad' }),
+  );
+}
+
+function renderLogEntries(entries) {
+  const list = $('#admin-log-list');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!entries.length) {
+    list.append(el('div', { class: 'empty', style: 'padding: 26px 10px' }, el('p', { text: 'No hay entradas con este filtro.' })));
+    return;
+  }
+  for (const entry of entries) {
+    const row = el('div', { class: `log-row level-${entry.level}` });
+    row.append(el('span', { class: `log-level level-${entry.level}`, text: LEVEL_LABEL[entry.level] || entry.level }));
+    const main = el('div', { class: 'log-main' });
+    const head = el('div', { class: 'log-head' });
+    head.append(el('span', { class: 'log-scope', text: entry.scope }));
+    head.append(el('span', { class: 'log-time', text: logTime(entry.at) }));
+    main.append(head);
+    main.append(el('div', { class: 'log-message', text: entry.message }));
+    if (entry.detail) main.append(el('pre', { class: 'log-detail', text: entry.detail }));
+    row.append(main);
+    list.append(row);
+  }
+}
+
+async function loadAdminLogs() {
+  const params = new URLSearchParams();
+  const level = $('#log-level')?.value;
+  const query = $('#log-search')?.value.trim();
+  if (level) params.set('level', level);
+  if (query) params.set('q', query);
+  params.set('limit', '200');
+  try {
+    const data = await api(`/api/admin/logs?${params.toString()}`);
+    state.admin.logs = data.entries || [];
+    renderLogSummary(data.summary);
+    renderLogEntries(state.admin.logs);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function confirmClearLogs() {
+  modal({
+    title: 'Vaciar el registro',
+    subtitle: 'Se borrarán todas las entradas guardadas. La actividad futura se seguirá registrando.',
+    body: [el('div', { class: 'file-sub', text: state.admin.logs?.length ? `${state.admin.logs.length} entrada(s) cargadas` : '' })],
+    actions: [
+      { label: 'Cancelar', onClick: closeModal },
+      {
+        label: 'Vaciar registro',
+        danger: true,
+        onClick: async (btn) => {
+          btn.disabled = true;
+          try {
+            await api('/api/admin/logs', { method: 'DELETE' });
+            closeModal();
+            toast('Registro vaciado', 'ok');
+            loadAdminLogs();
+            loadAdminStatus();
+          } catch (err) {
+            toast(err.message, 'error');
+            btn.disabled = false;
+          }
+        },
+      },
+    ],
+  });
+}
+
+/* ------------------------------ actualizaciones ---------------------------- */
+
+function renderUpdate(update) {
+  state.admin.update = update;
+  const info = $('#admin-update-info');
+  if (info) {
+    info.innerHTML = '';
+    const rows = [
+      ['Versión instalada', update.currentVersion],
+      ['Última versión', update.manifest?.version || '—'],
+      ['Última comprobación', update.checkedAt ? formatDate(update.checkedAt) : 'Nunca'],
+      [
+        'Estado',
+        update.configured
+          ? update.error || update.message || 'Sin comprobar'
+          : 'Configura MYCLOUD_UPDATE_URL para recibir actualizaciones',
+      ],
+    ];
+    for (const [key, value] of rows) {
+      info.append(el('dt', { text: key }));
+      info.append(el('dd', { text: value }));
+    }
+  }
+  const install = $('#btn-install-update');
+  if (install) {
+    install.hidden = !update.available;
+    install.disabled = Boolean(update.busy);
+    install.textContent = update.available ? `Instalar ${update.manifest?.version || ''}` : 'Instalar y reiniciar';
+  }
+  const progress = $('#update-progress');
+  if (progress) {
+    const active = ['downloading', 'verifying', 'installing', 'restarting'].includes(update.status);
+    progress.hidden = !active;
+    progress.firstElementChild.style.width = `${Math.round((update.progress || 0) * 100)}%`;
+  }
+}
+
+async function waitForServer(timeoutMs = 90_000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const response = await fetch('/healthz', { cache: 'no-store' });
+      if (response.ok) return true;
+    } catch {
+      /* el servidor está reiniciando */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 900));
+  }
+  return false;
+}
+
+async function pollUpdateInstall(onProgress) {
+  for (let attempt = 0; attempt < 400; attempt += 1) {
+    let snapshot = null;
+    try {
+      snapshot = await api('/api/admin/update');
+    } catch {
+      snapshot = null;
+    }
+    if (snapshot) {
+      onProgress?.(snapshot);
+      renderUpdate(snapshot);
+      if (snapshot.status === 'error') return snapshot;
+      if (snapshot.status === 'restarting') break;
+    } else if (attempt > 3) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+  onProgress?.({ status: 'restarting', progress: 1 });
+  await waitForServer();
+  return { status: 'done', progress: 1 };
+}
+
+async function installUpdateFlow(onProgress) {
+  try {
+    const snapshot = await api('/api/admin/update/install', { method: 'POST' });
+    onProgress?.(snapshot);
+    renderUpdate(snapshot);
+  } catch (err) {
+    toast(err.message, 'error');
+    return false;
+  }
+  const result = await pollUpdateInstall(onProgress);
+  if (result.status === 'error') {
+    toast(result.error || 'La actualización falló', 'error');
+    return false;
+  }
+  location.reload();
+  return true;
+}
+
+function showUpdateModal(update) {
+  const version = update.manifest?.version || '';
+  const notes = el('div', { class: 'update-notes', text: update.manifest?.notes || 'Sin notas de esta versión.' });
+  const status = el('p', { class: 'file-sub', text: `Instalada: ${update.currentVersion} · Nueva: ${version}` });
+  const bar = el('div', { class: 'meter', hidden: true }, el('i', { style: 'width: 0' }));
+  const phase = el('p', { class: 'file-sub', text: '' });
+
+  const dialog = modal({
+    title: `Nueva versión ${version}`,
+    subtitle: 'Se descargará e instalará desde MyCloud, sin salir de la aplicación. La página se recargará al terminar.',
+    wide: true,
+    body: [status, notes, bar, phase],
+    actions: [
+      {
+        label: 'Ahora no',
+        onClick: () => {
+          try {
+            localStorage.setItem('mycloud-update-dismissed', version);
+          } catch {
+            /* sin almacenamiento */
+          }
+          dialog.close();
+        },
+      },
+      {
+        label: 'Instalar y reiniciar',
+        primary: true,
+        onClick: async (btn) => {
+          btn.disabled = true;
+          btn.textContent = 'Instalando…';
+          bar.hidden = false;
+          const onProgress = (snapshot) => {
+            bar.firstElementChild.style.width = `${Math.round((snapshot.progress || 0) * 100)}%`;
+            phase.textContent = snapshot.message || {
+              downloading: 'Descargando la actualización…',
+              verifying: 'Comprobando el paquete…',
+              installing: 'Instalando archivos…',
+              restarting: 'Reiniciando MyCloud…',
+              done: 'Listo. Recargando…',
+            }[snapshot.status] || '';
+          };
+          await installUpdateFlow(onProgress);
+        },
+      },
+    ],
+  });
+}
+
+async function checkUpdateNow(notify = false) {
+  try {
+    let snapshot = await api('/api/admin/update');
+    renderUpdate(snapshot);
+
+    // Al entrar, si hace tiempo que no se comprueba, se comprueba ahora para
+    // poder avisar de una versión nueva sin esperar al ciclo del servidor.
+    if (notify && snapshot.configured && !snapshot.busy && snapshot.status !== 'checking') {
+      let last = 0;
+      try {
+        last = Number(localStorage.getItem('mycloud-update-lastcheck') || 0);
+      } catch {
+        last = 0;
+      }
+      if (Date.now() - last > 10 * 60 * 1000) {
+        try {
+          localStorage.setItem('mycloud-update-lastcheck', String(Date.now()));
+        } catch {
+          /* sin almacenamiento */
+        }
+        snapshot = await api('/api/admin/update/check', { method: 'POST' });
+        renderUpdate(snapshot);
+      }
+    }
+
+    if (notify && snapshot.available) showUpdateModal(snapshot);
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+async function requestUpdateCheck() {
+  try {
+    const snapshot = await api('/api/admin/update/check', { method: 'POST' });
+    renderUpdate(snapshot);
+    if (snapshot.error) toast(snapshot.error, 'error');
+    else if (snapshot.available) toast(`Nueva versión ${snapshot.manifest?.version} disponible`, 'ok');
+    else toast('La plataforma está al día', 'ok');
+    if (snapshot.available) showUpdateModal(snapshot);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function runMaintenance(action) {
+  try {
+    const data = await api('/api/admin/maintenance', { method: 'POST', body: { action } });
+    toast(data.removed ? `${data.removed} elemento(s) limpiados` : 'Nada que limpiar', 'ok');
+    await Promise.all([loadAdminStatus(), loadShares(), loadFiles(state.path || '')]);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
 /* -------------------------------- ajustes --------------------------------- */
 
 function loadSettings() {
   $('#settings-base').textContent = state.session?.baseUrl || location.origin;
-  const platformNames = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
-  const platform = platformNames[state.platform || state.session?.platform] || state.platform || state.session?.platform || 'Desconocido';
+  const platform = state.platformLabel || (state.platform === 'win32' ? 'Windows' : state.platform) || 'Desconocido';
   $('#settings-host').textContent = state.hostname ? `${state.hostname} · ${platform}` : platform;
+
+  const user = state.user;
+  if (!user) return;
+  $('#account-user').textContent = user.username;
+  $('#account-role').textContent = ROLE_LABEL[user.role] || user.role;
+  $('#account-kind').textContent = `${KIND_LABEL[user.kind] || user.kind}${user.expired ? ' · caducado' : user.active === false ? ' · desactivado' : ''}`;
+  $('#account-expires').textContent = user.kind === 'temporal' && user.expiresAt ? formatDate(user.expiresAt) : 'No caduca';
+  $('#account-perms').textContent = (user.permissions || []).map((item) => PERMISSION_LABEL[item] || item).join(' · ');
+  const userField = $('#password-form input[name="username"]');
+  if (userField) userField.value = user.username;
 }
 
 function wirePasswordForm() {
@@ -1081,6 +1748,34 @@ function wireEvents() {
     location.replace('/login.html');
   });
 
+  $('#theme-toggle').addEventListener('click', () => {
+    applyTheme(state.theme === 'dark' ? 'light' : 'dark', true);
+  });
+
+  $$('#admin-tabs .tab').forEach((tab) => {
+    tab.addEventListener('click', () => switchAdminTab(tab.dataset.tab));
+  });
+  $('#btn-new-user').addEventListener('click', () => openUserModal(null));
+  $('#btn-refresh-drives').addEventListener('click', () => loadAdminDrives(true));
+  $('#btn-clean-tmp').addEventListener('click', () => runMaintenance('clean-tmp'));
+  $('#btn-prune-shares').addEventListener('click', () => runMaintenance('prune-shares'));
+
+  $('#log-level').addEventListener('change', () => loadAdminLogs());
+  let logSearchTimer = null;
+  $('#log-search').addEventListener('input', () => {
+    clearTimeout(logSearchTimer);
+    logSearchTimer = setTimeout(() => loadAdminLogs(), 260);
+  });
+  $('#btn-refresh-logs').addEventListener('click', () => loadAdminLogs());
+  $('#btn-clear-logs').addEventListener('click', () => confirmClearLogs());
+
+  $('#btn-check-update').addEventListener('click', () => requestUpdateCheck());
+  $('#btn-install-update').addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    await installUpdateFlow((snapshot) => renderUpdate(snapshot));
+  });
+
   wirePasswordForm();
 
   let dragDepth = 0;
@@ -1113,13 +1808,70 @@ function wireEvents() {
 
 /* --------------------------------- arranque -------------------------------- */
 
-function start(session) {
+function applyTheme(theme, persist = false) {
+  const value = theme === 'light' ? 'light' : 'dark';
+  state.theme = value;
+  document.documentElement.dataset.theme = value;
+  const toggle = $('#theme-toggle');
+  if (toggle) {
+    toggle.innerHTML = icon(value === 'dark' ? 'sun' : 'moon');
+    toggle.title = value === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro';
+  }
+  if (persist) {
+    try {
+      localStorage.setItem('mycloud-theme', value);
+    } catch {
+      /* navegación privada */
+    }
+  }
+}
+
+function preferredTheme(session) {
+  try {
+    const stored = localStorage.getItem('mycloud-theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    /* sin almacenamiento */
+  }
+  return session?.theme === 'light' ? 'light' : 'dark';
+}
+
+function applySession(session) {
   state.session = session;
+  state.user = session.user || null;
+  state.permissions = session.user?.permissions || [];
+  state.platform = session.platform || '';
+  state.platformLabel = session.platformLabel || '';
+  state.hostname = session.hostname || '';
+
+  const name = state.user?.name || state.user?.username || 'Invitado';
+  $('#user-name').textContent = name;
+  $('#user-avatar').textContent = initials(name);
+  $('#user-sub').textContent = state.user
+    ? `${ROLE_LABEL[state.user.role] || state.user.role} · ${KIND_LABEL[state.user.kind] || state.user.kind}`
+    : '';
+
+  // Elementos que dependen del permiso
+  $$('[data-permission]').forEach((node) => {
+    node.hidden = !can(node.dataset.permission);
+  });
+  for (const selector of ['#btn-new-folder', '#btn-upload']) {
+    const node = $(selector);
+    if (node) node.hidden = !can('files:write');
+  }
+  applyTheme(preferredTheme(session));
+}
+
+function start(session) {
+  applySession(session);
   $('#boot').hidden = true;
   $('#shell').hidden = false;
-  $('#user-name').textContent = session.user?.name || 'Administrador';
   wireEvents();
   loadDrives().then(() => route());
+  if (can('system:manage')) {
+    // Si hay una versión nueva, se ofrece instalarla desde la propia app.
+    setTimeout(() => checkUpdateNow(true), 1200);
+  }
 }
 
 async function main() {
