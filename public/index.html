@@ -108,10 +108,16 @@
       <symbol id="i-shield" viewBox="0 0 24 24">
         <path d="M12 2.8 20 6v6.1c0 4.2-3.3 7.6-8 9.1-4.7-1.5-8-4.9-8-9.1V6l8-3.2Zm0 2.1L6 7.3v4.8c0 3.2 2.5 5.8 6 7.1 3.5-1.3 6-3.9 6-7.1V7.3l-6-2.4Zm3.2 4.4 1.3 1.3-5.9 5.9-3.2-3.2 1.3-1.3 1.9 1.9 4.6-4.6Z" fill="currentColor"/>
       </symbol>
-      <symbol id="i-drive" viewBox="0 0 24 24">
+      <symbol id="i-disk" viewBox="0 0 24 24">
         <rect x="3.4" y="6" width="17.2" height="12" rx="2.6" fill="currentColor" opacity=".24"/>
         <circle cx="17" cy="12" r="1.5" fill="currentColor"/>
         <path d="M6 12h7v1.4H6z" fill="currentColor" opacity=".7"/>
+      </symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24">
+        <path d="M12 17.4a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Zm0-4.5c1.6 0 3.1.6 4.2 1.7l-1.3 1.3a4.1 4.1 0 0 0-5.8 0l-1.3-1.3a6 6 0 0 1 4.2-1.7Zm0-4.2c2.7 0 5.2 1.1 7.1 2.9l-1.3 1.3a8.2 8.2 0 0 0-11.6 0L4.9 11.6a10 10 0 0 1 7.1-2.9Zm0-4.2c3.8 0 7.3 1.5 9.9 4.1l-1.3 1.3A12.2 12.2 0 0 0 12 6.3c-3.4 0-6.6 1.3-9 3.6L1.7 8.6A14.1 14.1 0 0 1 12 4.5Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <path d="M12 3.2a8.8 8.8 0 1 1 0 17.6 8.8 8.8 0 0 1 0-17.6Zm0 1.8c-.9 0-2 1.4-2.5 3.4h5c-.5-2-1.6-3.4-2.5-3.4Zm-2.8.5A9.6 9.6 0 0 0 7.1 8.4h2.6c.1-1.1.4-2.1.8-2.9Zm5.6 0c.4.8.7 1.8.8 2.9h2.6a9.6 9.6 0 0 0-2.1-1.9ZM6.6 10.2A9 9 0 0 0 6.3 12c0 .6.1 1.2.3 1.8h2.8a14 14 0 0 1 0-3.6H6.6Zm4.6 0a12.5 12.5 0 0 0 0 3.6h1.6a12.5 12.5 0 0 0 0-3.6h-1.6Zm4.6 0a14 14 0 0 1 0 3.6h2.8c.2-.6.3-1.2.3-1.8 0-.6-.1-1.2-.3-1.8h-2.8Zm-1.6 6.9h-2.6c-.1 1.1-.4 2.1-.8 2.9.9-.5 1.6-1.1 2.1-1.9.5-.3.9-.6 1.3-1Zm-8.2 0a9.6 9.6 0 0 0 2.1 1.9c-.4-.8-.7-1.8-.8-2.9H7.1Z" fill="currentColor"/>
       </symbol>
       <symbol id="i-moon" viewBox="0 0 24 24">
         <path d="M14.2 3.6a8.4 8.4 0 1 0 6.2 13.8A9 9 0 0 1 14.2 3.6Z" fill="currentColor"/>
@@ -244,10 +250,28 @@
             <div class="view-head">
               <div>
                 <h2>Mi cuenta</h2>
-                <p class="muted">Tu acceso a MyCloud y los datos de conexión.</p>
+                <p class="muted">Tu usuario y cómo entrar a MyCloud desde cada sitio.</p>
               </div>
             </div>
             <div class="card-grid">
+              <div class="card">
+                <h3>Tu sesión</h3>
+                <p class="muted">Con este usuario entras y esto es lo que puedes hacer.</p>
+                <dl class="kv">
+                  <dt>Usuario</dt>
+                  <dd id="account-user"></dd>
+                  <dt>Rol</dt>
+                  <dd id="account-role"></dd>
+                  <dt>Tipo</dt>
+                  <dd id="account-kind"></dd>
+                  <dt>Caduca</dt>
+                  <dd id="account-expires"></dd>
+                  <dt>Última entrada</dt>
+                  <dd id="account-last-login"></dd>
+                  <dt>Permisos</dt>
+                  <dd id="account-perms"></dd>
+                </dl>
+              </div>
               <div class="card">
                 <h3>Cambiar contraseña</h3>
                 <p class="muted">Tu contraseña protege el acceso a las unidades compartidas contigo.</p>
@@ -260,36 +284,46 @@
                 </form>
               </div>
               <div class="card">
-                <h3>Tu sesión</h3>
-                <p class="muted">Así entra tu usuario y qué puede hacer.</p>
+                <h3>Instalar en otro equipo</h3>
+                <p class="muted">La misma cuenta funciona en el móvil, en otro PC o en un televisor: todo se abre en el navegador.</p>
+                <a class="btn" href="/instalar" target="_blank" rel="noopener">Descargar MyCloud</a>
                 <dl class="kv">
-                  <dt>Usuario</dt>
-                  <dd id="account-user"></dd>
-                  <dt>Rol</dt>
-                  <dd id="account-role"></dd>
-                  <dt>Tipo</dt>
-                  <dd id="account-kind"></dd>
-                  <dt>Caduca</dt>
-                  <dd id="account-expires"></dd>
-                  <dt>Permisos</dt>
-                  <dd id="account-perms"></dd>
+                  <dt>Versión</dt>
+                  <dd id="account-version"></dd>
+                  <dt>Equipo</dt>
+                  <dd id="account-host"></dd>
                 </dl>
               </div>
-              <div class="card">
-                <h3>Acceso remoto</h3>
-                <p class="muted">MyCloud funciona con cualquier dominio o túnel que apunte a este equipo.</p>
-                <dl class="kv">
-                  <dt>URL actual</dt>
-                  <dd id="settings-base"></dd>
-                  <dt>Servidor</dt>
-                  <dd id="settings-host"></dd>
-                  <dt>Datos</dt>
-                  <dd id="settings-data">Carpeta <code>data/</code> del proyecto</dd>
-                  <dt>Instalar</dt>
-                  <dd><a href="/instalar" target="_blank" rel="noopener">Descargar MyCloud en otro equipo</a></dd>
-                </dl>
-                <p class="hint">Para verlo desde cualquier parte del mundo, publica este servidor con un túnel (Cloudflare Tunnel, Tailscale Funnel…) y define <code>MYCLOUD_BASE_URL</code> con tu dominio. Los pasos están en el README.</p>
+            </div>
+
+            <div class="card access-card">
+              <h3>Cómo entrar a MyCloud</h3>
+              <p class="muted">Tres caminos según dónde estés. Cada uno tiene su dirección: cópiala y ábrela en el navegador.</p>
+              <div class="endpoint-list">
+                <div class="endpoint-row">
+                  <div class="endpoint-main">
+                    <span class="endpoint-label"><svg class="ico"><use href="#i-disk"/></svg> En este equipo</span>
+                    <code id="url-local">http://127.0.0.1:8090</code>
+                  </div>
+                  <button class="btn sm" type="button" data-copy="url-local">Copiar</button>
+                </div>
+                <div class="endpoint-row">
+                  <div class="endpoint-main">
+                    <span class="endpoint-label"><svg class="ico"><use href="#i-wifi"/></svg> En tu red local</span>
+                    <div id="url-lan" class="endpoint-values"></div>
+                  </div>
+                  <div class="endpoint-actions" id="lan-actions"></div>
+                </div>
+                <div class="endpoint-row">
+                  <div class="endpoint-main">
+                    <span class="endpoint-label"><svg class="ico"><use href="#i-globe"/></svg> Desde internet</span>
+                    <div id="url-public" class="endpoint-values"></div>
+                  </div>
+                  <div class="endpoint-actions" id="public-actions"></div>
+                </div>
               </div>
+              <p class="hint" id="access-explainer"></p>
+              <div class="tunnel-summary" id="tunnel-summary"></div>
             </div>
           </section>
 

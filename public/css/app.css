@@ -2577,3 +2577,119 @@ details.manual summary {
 details.manual[open] summary {
   margin-bottom: 8px;
 }
+
+/* ------------------------------ mi cuenta: accesos ----------------------- */
+
+.access-card {
+  margin-top: 16px;
+}
+
+.endpoint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.endpoint-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+}
+
+.endpoint-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.endpoint-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.endpoint-label .ico {
+  width: 15px;
+  height: 15px;
+}
+
+.endpoint-values {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.endpoint-values code {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.endpoint-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.endpoint-off {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.tunnel-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+.tunnel-line {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.tunnel-line b {
+  color: var(--ink);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pill.on {
+  border-color: rgba(69, 207, 143, 0.5);
+  background: rgba(69, 207, 143, 0.12);
+  color: var(--ok);
+}
+
+.pill.off {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}

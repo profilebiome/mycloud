@@ -64,7 +64,16 @@ import {
   verifyUserPassword,
 } from './users.js';
 import { allDrives, isVisiblePath, visibleDrives } from './drives.js';
-import { hiddenDrives, publicUrl, setHiddenDrives, setPublicAccess, theme, tunnelConfig } from './state.js';
+import {
+  hiddenDrives,
+  listenLan,
+  publicUrl,
+  setHiddenDrives,
+  setListenLan,
+  setPublicAccess,
+  theme,
+  tunnelConfig,
+} from './state.js';
 import { appendLog, clearLogs, listLogs, logSummary, scopes as logScopes } from './logs.js';
 import { checkUpdate, installUpdate, startUpdateChecks, updateState } from './updater.js';
 import {
@@ -307,6 +316,31 @@ function platformLabel() {
   return process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : process.platform;
 }
 
+/* --------------------------- cómo se entra aquí --------------------------- */
+
+// `--lan` obliga a escuchar en toda la red local; si no, manda HOST/MYCLOUD_HOST
+// y, en último caso, la preferencia guardada desde «Mi cuenta».
+const ENV_HOST = Boolean((process.env.HOST || process.env.MYCLOUD_HOST || '').trim());
+const WANTS_LAN = CLI_FLAGS.has('--lan') || (!ENV_HOST && listenLan());
+let listenHost = WANTS_LAN ? '0.0.0.0' : HOST;
+
+function isLoopback(host) {
+  return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(String(host).toLowerCase());
+}
+
+/** Direcciones para entrar desde el móvil u otro equipo de la red. */
+function lanUrls(host = listenHost) {
+  if (isLoopback(host)) return [];
+  const urls = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const address of list || []) {
+      if (address.family !== 'IPv4' || address.internal) continue;
+      urls.push({ name, address: address.address, url: `http://${address.address}:${PORT}` });
+    }
+  }
+  return urls;
+}
+
 /** Abre una URL en el navegador del equipo (sin bloquear ni fallar si no hay). */
 function openInBrowser(url) {
   const [command, args] =
@@ -393,6 +427,12 @@ async function handleSession(req, res) {
     baseUrl: baseUrl(req),
     publicUrl: publicUrl(),
     accessMode: tunnelConfig().mode,
+    version: VERSION,
+    localUrl: `http://127.0.0.1:${PORT}`,
+    lanEnabled: !isLoopback(listenHost),
+    listenHost,
+    lanUrls: lanUrls(),
+    tunnelRunning: Boolean(tunnelRuntime().running),
     platform: process.platform,
     platformLabel: platformLabel(),
     hostname: os.hostname(),
@@ -1075,6 +1115,30 @@ async function handleAdminAccess(req, res) {
   });
 }
 
+/** Activa o desactiva el acceso desde la red local (sin reiniciar). */
+async function handleAdminNetwork(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  const body = await readJsonBody(req);
+  const lan = body.lan === true;
+  if (ENV_HOST) {
+    throw new HttpError(409, 'La interfaz la fija HOST/MYCLOUD_HOST en el entorno: quítalo para cambiar esto desde el panel');
+  }
+  const target = lan ? '0.0.0.0' : '127.0.0.1';
+  if (target === listenHost) {
+    setListenLan(lan);
+    json(res, 200, { lan, listenHost, lanUrls: lanUrls() });
+    return;
+  }
+  // Se responde antes de cambiar de interfaz: al reabrir se cortan las conexiones.
+  json(res, 200, { lan, listenHost: target, lanUrls: lanUrls(target) });
+  appendLog('info', 'acceso', `«${actor.username}» ${lan ? 'abrió' : 'cerró'} el acceso desde la red local`);
+  setTimeout(() => {
+    listenOn(lan).catch((error) =>
+      appendLog('error', 'servidor', `No se pudo cambiar la interfaz: ${error.message}`),
+    );
+  }, 300).unref();
+}
+
 async function handleAdminSetAccess(req, res) {
   const actor = requireUser(req, 'system:manage');
   const body = await readJsonBody(req);
@@ -1450,6 +1514,7 @@ const API_ROUTES = [
   { path: /^\/api\/admin\/logs$/, methods: ['DELETE'], run: ({ req, res }) => handleAdminClearLogs(req, res) },
   { path: /^\/api\/admin\/access$/, methods: ['GET'], run: ({ req, res }) => handleAdminAccess(req, res) },
   { path: /^\/api\/admin\/access$/, methods: ['PUT'], run: ({ req, res }) => handleAdminSetAccess(req, res) },
+  { path: /^\/api\/admin\/network$/, methods: ['POST'], run: ({ req, res }) => handleAdminNetwork(req, res) },
   {
     path: /^\/api\/admin\/access\/test$/,
     methods: ['POST'],
@@ -1650,42 +1715,76 @@ function syncEnvAdmin() {
 migrateLegacyAdmin();
 syncEnvAdmin();
 
-server.listen(PORT, HOST, () => {
-  const localHost = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST;
-  const panelUrl = `http://${localHost}:${PORT}`;
-  const firstRun = !isConfigured();
-  console.log(`[${APP_NAME}] escuchando en ${panelUrl}`);
-  console.log(`[${APP_NAME}] proceso ${process.pid}`);
-  console.log(`[${APP_NAME}] datos en ${DATA_DIR}`);
-  console.log(`[${APP_NAME}] ${usersCount()} usuario(s) · versión ${VERSION}`);
-  if (firstRun) console.log(`[${APP_NAME}] primera vez: abre la web y crea el usuario administrador`);
-  console.log('');
-  console.log(`  Panel:  ${panelUrl}`);
-  console.log('  Ahí se configura todo: usuario administrador, discos, usuarios y roles,');
-  console.log('  acceso público (Cloudflare), registro y actualizaciones.');
-  console.log('  Deja esta ventana abierta; Ctrl+C para detenerlo.');
-  console.log('');
+/** Arranca el servidor y deja el panel listo (se reutiliza al cambiar de interfaz). */
+function startListening() {
+  server.listen(PORT, listenHost, () => {
+    const localHost = 'localhost';
+    const panelUrl = `http://${localHost}:${PORT}`;
+    const addresses = lanUrls();
+    const firstRun = !isConfigured();
+    console.log(`[${APP_NAME}] escuchando en http://${listenHost}:${PORT}`);
+    console.log(`[${APP_NAME}] proceso ${process.pid}`);
+    console.log(`[${APP_NAME}] datos en ${DATA_DIR}`);
+    console.log(`[${APP_NAME}] ${usersCount()} usuario(s) · versión ${VERSION}`);
+    if (firstRun) console.log(`[${APP_NAME}] primera vez: abre la web y crea el usuario administrador`);
+    console.log('');
+    console.log(`  Panel:  ${panelUrl}`);
+    if (addresses.length) console.log(`  En tu red:  ${addresses.map((item) => item.url).join('  ')}`);
+    console.log('  Ahí se configura todo: usuario administrador, discos, usuarios y roles,');
+    console.log('  acceso público (Cloudflare), registro y actualizaciones.');
+    console.log('  Deja esta ventana abierta; Ctrl+C para detenerlo.');
+    console.log('');
 
-  // Primera vez: el panel se abre solo. `--open` lo fuerza (lanzador del
-  // instalador), MYCLOUD_OPEN=0 lo desactiva.
-  const shouldOpen =
-    CLI_FLAGS.has('--open') || process.env.MYCLOUD_OPEN === '1' || (firstRun && process.env.MYCLOUD_OPEN !== '0');
-  if (shouldOpen) setTimeout(() => openInBrowser(panelUrl), 800).unref();
+    // Primera vez: el panel se abre solo. `--open` lo fuerza (lanzador del
+    // instalador), MYCLOUD_OPEN=0 lo desactiva.
+    const shouldOpen =
+      CLI_FLAGS.has('--open') || process.env.MYCLOUD_OPEN === '1' || (firstRun && process.env.MYCLOUD_OPEN !== '0');
+    if (shouldOpen) setTimeout(() => openInBrowser(panelUrl), 800).unref();
 
-  try {
-    fs.writeFileSync(PID_FILE, JSON.stringify({ pid: process.pid, port: PORT, host: localHost, startedAt: Date.now() }));
-  } catch {
-    /* sin pidfile solo se pierde la orden de parar desde el acceso directo */
-  }
+    try {
+      fs.writeFileSync(PID_FILE, JSON.stringify({ pid: process.pid, port: PORT, host: localHost, startedAt: Date.now() }));
+    } catch {
+      /* sin pidfile solo se pierde la orden de parar desde el acceso directo */
+    }
 
-  appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en ${panelUrl}`);
-  cleanTmpDir();
-  startUpdateChecks();
-  // Si el acceso configurado es el túnel rápido, se reanuda solo.
-  resumeQuickTunnel().catch(() => {});
-  // Si es un dominio propio, se reconecta el túnel con nombre.
-  resumeNamedTunnel().catch(() => {});
-});
+    appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en http://${listenHost}:${PORT}`);
+    cleanTmpDir();
+    startUpdateChecks();
+    // Si el acceso configurado es el túnel rápido, se reanuda solo.
+    resumeQuickTunnel().catch(() => {});
+    // Si es un dominio propio, se reconecta el túnel con nombre.
+    resumeNamedTunnel().catch(() => {});
+  });
+}
+
+/** Cambia entre «solo este equipo» y «también la red local» sin reiniciar. */
+async function listenOn(lan) {
+  const target = lan ? '0.0.0.0' : '127.0.0.1';
+  if (target === listenHost) return { listenHost, lanUrls: lanUrls() };
+  await new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+    server.closeAllConnections?.();
+  });
+  await new Promise((resolve, reject) => {
+    const onError = (error) => {
+      server.off('listening', onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      resolve();
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(PORT, target);
+  });
+  listenHost = target;
+  setListenLan(lan);
+  appendLog('info', 'servidor', `Escuchando en ${target === '0.0.0.0' ? 'toda la red local' : 'solo este equipo'}`);
+  return { listenHost, lanUrls: lanUrls() };
+}
+
+startListening();
 
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {

@@ -1881,19 +1881,146 @@ function renderAccessPanel(data) {
 /* -------------------------------- ajustes --------------------------------- */
 
 function loadSettings() {
-  $('#settings-base').textContent = state.session?.baseUrl || location.origin;
-  const platform = state.platformLabel || (state.platform === 'win32' ? 'Windows' : state.platform) || 'Desconocido';
-  $('#settings-host').textContent = state.hostname ? `${state.hostname} · ${platform}` : platform;
-
   const user = state.user;
   if (!user) return;
+  const session = state.session || {};
+  const platform = state.platformLabel || (state.platform === 'win32' ? 'Windows' : state.platform) || 'Desconocido';
+
   $('#account-user').textContent = user.username;
   $('#account-role').textContent = ROLE_LABEL[user.role] || user.role;
   $('#account-kind').textContent = `${KIND_LABEL[user.kind] || user.kind}${user.expired ? ' · caducado' : user.active === false ? ' · desactivado' : ''}`;
   $('#account-expires').textContent = user.kind === 'temporal' && user.expiresAt ? formatDate(user.expiresAt) : 'No caduca';
+  const lastLogin = $('#account-last-login');
+  if (lastLogin) lastLogin.textContent = user.lastLoginAt ? formatDate(user.lastLoginAt) : 'Primera vez';
   $('#account-perms').textContent = (user.permissions || []).map((item) => PERMISSION_LABEL[item] || item).join(' · ');
   const userField = $('#password-form input[name="username"]');
   if (userField) userField.value = user.username;
+
+  const version = $('#account-version');
+  if (version) version.textContent = session.version ? `MyCloud ${session.version}` : '—';
+  const host = $('#account-host');
+  if (host) host.textContent = session.hostname ? `${session.hostname} · ${platform}` : platform;
+
+  renderAccessPoints();
+}
+
+/** Direcciones de entrada y estado del túnel en «Mi cuenta». */
+function renderAccessPoints() {
+  const session = state.session;
+  if (!session) return;
+  const local = $('#url-local');
+  if (local) local.textContent = session.localUrl || location.origin;
+
+  const lan = $('#url-lan');
+  const lanActions = $('#lan-actions');
+  if (lan) {
+    lan.innerHTML = '';
+    if (session.lanEnabled && (session.lanUrls || []).length) {
+      for (const item of session.lanUrls) {
+        const row = el('div', { class: 'endpoint-row', style: 'padding:0;border:0;background:transparent' });
+        row.append(el('code', { text: item.url }));
+        const copy = el('button', { class: 'btn sm', type: 'button', html: `${icon('copy')} Copiar` });
+        copy.addEventListener('click', () => copyText(item.url));
+        row.append(copy);
+        lan.append(row);
+      }
+    } else if (session.lanEnabled) {
+      lan.append(el('span', { class: 'endpoint-off', text: 'Abierto a la red, pero ahora mismo no hay una dirección IPv4 disponible.' }));
+    } else {
+      lan.append(el('span', { class: 'endpoint-off', text: 'Solo este equipo. Actívalo para abrir MyCloud desde el móvil o el televisor.' }));
+    }
+  }
+  if (lanActions) {
+    lanActions.innerHTML = '';
+    if (can('system:manage')) {
+      const toggle = el('button', {
+        class: session.lanEnabled ? 'btn sm' : 'btn sm primary',
+        type: 'button',
+        text: session.lanEnabled ? 'Cerrar a mi red' : 'Permitir en mi red',
+      });
+      toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        toggle.textContent = 'Cambiando…';
+        try {
+          const result = await api('/api/admin/network', { method: 'POST', body: { lan: !session.lanEnabled } });
+          toast(result.lan ? 'MyCloud visible en tu red local' : 'MyCloud solo en este equipo', 'ok');
+          // El servidor reabre la interfaz unos milisegundos después: se espera.
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          await refreshSession();
+        } catch (err) {
+          toast(err.message, 'error');
+          toggle.disabled = false;
+          toggle.textContent = session.lanEnabled ? 'Cerrar a mi red' : 'Permitir en mi red';
+        }
+      });
+      lanActions.append(toggle);
+    }
+  }
+
+  const publicBox = $('#url-public');
+  const publicActions = $('#public-actions');
+  if (publicBox) {
+    publicBox.innerHTML = '';
+    if (session.publicUrl) publicBox.append(el('code', { text: session.publicUrl }));
+    else publicBox.append(el('span', { class: 'endpoint-off', text: 'Sin publicar: ahora solo se entra desde este equipo o tu red.' }));
+  }
+  if (publicActions) {
+    publicActions.innerHTML = '';
+    if (session.publicUrl) {
+      const copy = el('button', { class: 'btn sm', type: 'button', html: `${icon('copy')} Copiar` });
+      copy.addEventListener('click', () => copyText(session.publicUrl));
+      publicActions.append(copy);
+    }
+    if (can('system:manage')) {
+      const go = el('button', { class: 'btn sm', type: 'button', text: session.publicUrl ? 'Cambiar' : 'Publicar con Cloudflare' });
+      go.addEventListener('click', () => {
+        const adminNav = document.querySelector('.nav-item[data-view="admin"]');
+        if (adminNav) adminNav.click();
+        const accessTab = document.querySelector('#admin-tabs .tab[data-tab="access"]');
+        if (accessTab) accessTab.click();
+      });
+      publicActions.append(go);
+    }
+  }
+
+  const explainer = $('#access-explainer');
+  if (explainer) {
+    explainer.textContent = session.lanEnabled
+      ? 'En tu red: abre la dirección 192.168.x.x desde el móvil, la tele o el portátil, conectados al mismo Wi-Fi. Fuera de casa hace falta un túnel o tu dominio.'
+      : 'En este equipo: la dirección 127.0.0.1 solo funciona en esta computadora. Para el móvil activa «Permitir en mi red»; para internet, publica con Cloudflare desde Administración → Acceso.';
+  }
+
+  const summary = $('#tunnel-summary');
+  if (summary) {
+    summary.innerHTML = '';
+    const MODES = {
+      local: ['Sin túnel', false],
+      quick: ['Túnel rápido de Cloudflare', true],
+      domain: ['Mi dominio con Cloudflare', true],
+    };
+    const [label, tunnelled] = MODES[session.accessMode] || MODES.local;
+    const line = el('div', { class: 'tunnel-line' });
+    line.append(el('span', { class: tunnelled ? 'pill on' : 'pill off', text: label }));
+    if (tunnelled) line.append(el('span', { class: 'pill ' + (session.tunnelRunning ? 'on' : 'off'), text: session.tunnelRunning ? 'túnel activo' : 'túnel parado' }));
+    summary.append(line);
+    summary.append(
+      el('div', {
+        class: 'tunnel-line',
+        html:
+          '<span><b>¿Hay que instalar algo?</b> No: MyCloud descarga <code>cloudflared</code> solo cuando eliges un túnel, sin permisos de administrador.</span>',
+      }),
+      el('div', {
+        class: 'tunnel-line',
+        html:
+          '<span><b>Túnel rápido:</b> sin cuenta y sin configurar nada; Cloudflare te da una dirección temporal <code>…trycloudflare.com</code> que cambia al reiniciar.</span>',
+      }),
+      el('div', {
+        class: 'tunnel-line',
+        html:
+          '<span><b>Tu dominio:</b> se conecta con tu cuenta de Cloudflare (autorizas una vez en el navegador) y MyCloud crea el túnel y apunta el DNS; al reiniciar se reconecta solo.</span>',
+      }),
+    );
+  }
 }
 
 function wirePasswordForm() {
@@ -2199,6 +2326,17 @@ function start(session) {
   if (can('system:manage')) {
     // Si hay una versión nueva, se ofrece instalarla desde la propia app.
     setTimeout(() => checkUpdateNow(true), 1200);
+  }
+}
+
+/** Vuelve a leer la sesión (por ejemplo tras abrir o cerrar el acceso a la red). */
+async function refreshSession() {
+  try {
+    const session = await fetch('/api/session', { credentials: 'same-origin' }).then((response) => response.json());
+    applySession(session);
+    loadSettings();
+  } catch (error) {
+    toast(`No se pudo recargar la sesión: ${error.message}`, 'error');
   }
 }
 

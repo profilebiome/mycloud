@@ -18,6 +18,8 @@ const DEFAULTS = {
   theme: 'dark',
   // Acceso público (la URL que deben usar los enlaces compartidos)
   publicUrl: '',
+  // Escuchar también en la red local (0.0.0.0) en lugar de solo este equipo
+  listenLan: false,
   tunnel: { mode: 'local', domain: '', quickUrl: '', updatedAt: 0 },
 };
 
@@ -64,6 +66,17 @@ export function setTheme(value) {
 }
 
 /* ------------------------------ acceso público ---------------------------- */
+
+/** ¿El panel debe escuchar también en la red local (0.0.0.0)? */
+export function listenLan() {
+  return settings.data.listenLan === true;
+}
+
+export function setListenLan(value) {
+  settings.data.listenLan = Boolean(value);
+  settings.flush();
+  return settings.data.listenLan;
+}
 
 export function publicUrl() {
   return String(settings.data.publicUrl || '').replace(/\/+$/, '');
