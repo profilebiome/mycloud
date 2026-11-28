@@ -23,14 +23,49 @@ node server/index.js
 npm start
 ```
 
-Abre <http://127.0.0.1:8090>. La primera vez te pedirá **crear el usuario
-administrador** (usuario + contraseña): ese usuario gestiona todo lo demás.
+Abre <http://127.0.0.1:8090>. La primera vez te guía un **asistente de dos pasos**:
+
+1. Crear el **usuario administrador** (usuario + contraseña).
+2. Elegir **cómo se entra**: solo en tu equipo/red local, túnel rápido de Cloudflare
+   o tu dominio con Cloudflare. El asistente te da los comandos exactos (ya con tu
+   puerto) para copiar, permite **probar la URL** y guarda el dominio para los enlaces.
+
+Puedes saltar el paso 2 y configurarlo más tarde en **Administración → Acceso**.
 
 Para desarrollo con recarga automática del servidor:
 
 ```bash
 npm run dev
 ```
+
+---
+
+## Publicar con Cloudflare desde la app
+
+No hace falta editar código ni variables para publicarlo:
+
+1. Entra como administrador y abre **Administración → Acceso**.
+2. Elige el modo:
+
+| Modo | Qué hace |
+| --- | --- |
+| **Solo en este equipo / red local** | Sin internet. Los enlaces usan la dirección desde la que entres |
+| **Túnel rápido de Cloudflare** | URL temporal `https://…trycloudflare.com` para probar desde fuera |
+| **Mi dominio con Cloudflare** | URL fija (por ejemplo `https://cloud.tudominio.com`) para los enlaces |
+
+3. Copia los comandos que muestra la tarjeta y ejecútalos en una terminal (instalan
+   `cloudflared`, crean el túnel y apuntan tu dominio). Son los comandos reales, con
+   tu puerto y tu dominio ya puestos.
+4. Pulsa **Probar URL**: el servidor pide `/healthz` a esa dirección y te dice si
+   responde (con código y milisegundos) o el error.
+5. **Guardar acceso**. Desde ese momento los enlaces compartidos se generan con ese
+   dominio y la sesión lo muestra como URL actual.
+
+> Si prefieres fijarlo por entorno, `MYCLOUD_BASE_URL` tiene prioridad sobre lo
+> guardado y la app lo indica en esa misma tarjeta.
+
+Los pasos manuales de Cloudflare (túnel con nombre, DNS, proxy inverso) están en
+[Verlo desde cualquier parte del mundo](#verlo-desde-cualquier-parte-del-mundo).
 
 ---
 
@@ -56,12 +91,13 @@ rol o borrar tu propio usuario.
 
 ## Panel de administración
 
-Sección **Administración** (solo administradores), con cuatro pestañas:
+Sección **Administración** (solo administradores), con cinco pestañas:
 
 | Pestaña | Qué hace |
 | --- | --- |
 | **Usuarios** | Crear, editar y borrar usuarios; contraseña, rol, tipo y caducidad |
 | **Discos** | Ver todas las unidades detectadas y activar/desactivar cuáles se muestran |
+| **Acceso** | Modo de acceso (local, túnel rápido o dominio propio), comandos de Cloudflare y prueba de la URL |
 | **Sistema** | Comprobaciones, limpieza de temporales, revisión de enlaces y estado de la versión |
 | **Registro** | Actividad, avisos y errores, con filtros por nivel y búsqueda; se puede vaciar |
 
@@ -207,7 +243,7 @@ Variables de entorno opcionales:
 | --- | --- | --- |
 | `PORT` | `8090` | Puerto del servidor |
 | `HOST` | `127.0.0.1` | Interfaz de escucha (`0.0.0.0` para red local) |
-| `MYCLOUD_BASE_URL` | — | Dominio público para los enlaces (`https://cloud.tudominio.com`) |
+| `MYCLOUD_BASE_URL` | — | Dominio público para los enlaces; tiene prioridad sobre el guardado en Administración → Acceso |
 | `MYCLOUD_NAME` | `MyCloud` | Nombre mostrado en la API |
 | `MYCLOUD_DATA_DIR` | `./data` | Carpeta de ajustes, usuarios, enlaces y registro |
 | `MYCLOUD_PASSWORD` | — | Fija/sincroniza la contraseña del usuario `admin` al arrancar |
@@ -296,6 +332,8 @@ public/
 | `GET` `PUT` | `/api/admin/drives` | Unidades visibles |
 | `GET` | `/api/admin/status` | Diagnóstico del servidor |
 | `GET` `DELETE` | `/api/admin/logs` | Registro de actividad |
+| `GET` `PUT` | `/api/admin/access` | Acceso público: URL, modo y comandos de Cloudflare |
+| `POST` | `/api/admin/access/test` | Comprobar que la URL pública responde |
 | `POST` | `/api/admin/maintenance` | Limpiar temporales / revisar enlaces |
 | `GET` `POST` | `/api/admin/update` · `/api/admin/update/check` · `/api/admin/update/install` | Actualizaciones |
 | `POST` | `/api/client-errors` | Errores del navegador al registro |

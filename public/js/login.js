@@ -28,6 +28,7 @@ function el(tag, props = {}, ...children) {
     if (value == null || value === false) continue;
     if (key === 'class') node.className = value;
     else if (key === 'text') node.textContent = value;
+    else if (key === 'html') node.innerHTML = value;
     else if (key === 'style') node.style.cssText = value;
     else if (key in node) node[key] = value;
     else node.setAttribute(key, value);
@@ -41,6 +42,29 @@ function el(tag, props = {}, ...children) {
 
 function errorBox() {
   return el('p', { class: 'auth-error', hidden: true });
+}
+
+function icon(name) {
+  return `<svg class="ico" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+}
+
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const helper = el('textarea', { value: text });
+    helper.style.position = 'fixed';
+    helper.style.opacity = '0';
+    document.body.append(helper);
+    helper.select();
+    try {
+      document.execCommand('copy');
+    } catch {
+      /* sin portapapeles */
+    }
+    helper.remove();
+  }
 }
 
 function showError(box, message) {
@@ -178,7 +202,8 @@ function renderSetup() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'No se pudo configurar');
-      location.replace('/');
+      // El usuario ya existe y la sesión está abierta: segundo paso, el acceso.
+      renderAccessStep(data.setup || {});
     } catch (err) {
       showError(error, err.message);
       submit.disabled = false;
@@ -191,6 +216,124 @@ function renderSetup() {
     username.focus();
     username.select();
   }, 40);
+}
+
+function renderAccessStep(context) {
+  card.innerHTML = '';
+  const title = el('h2', { text: '¿Cómo vas a entrar?' });
+  const subtitle = el('p', {
+    text: 'Último paso: elige si MyCloud se queda solo en tu equipo o lo publicas en internet con Cloudflare.',
+  });
+
+  const mode = el('select', { class: 'select-sm' });
+  mode.append(el('option', { value: 'local', text: 'Solo en este equipo o red local' }));
+  mode.append(el('option', { value: 'quick', text: 'Túnel rápido de Cloudflare (URL temporal)' }));
+  mode.append(el('option', { value: 'domain', text: 'Mi dominio con Cloudflare' }));
+
+  const publicInput = el('input', { type: 'url', placeholder: 'https://cloud.tudominio.com' });
+  const domainInput = el('input', { type: 'text', placeholder: 'cloud.tudominio.com' });
+  const publicField = el('label', { class: 'field' }, el('span', { text: 'URL pública' }), publicInput);
+  const domainField = el('label', { class: 'field' }, el('span', { text: 'Tu dominio' }), domainInput);
+
+  const commandRow = (label, command) => {
+    const code = el('code', { class: 'cmd', text: command });
+    const copy = el('button', { class: 'btn sm', type: 'button', text: 'Copiar' });
+    copy.addEventListener('click', () => copyText(command));
+    return el('div', { class: 'cmd-item' }, el('span', { class: 'cmd-label', text: label }), el('div', { class: 'cmd-row' }, code, copy));
+  };
+
+  const quickHelp = el(
+    'div',
+    { class: 'access-help' },
+    el('p', { class: 'muted', text: 'Abre una terminal, ejecuta el comando y pega aquí la URL https://…trycloudflare.com que imprime.' }),
+    context.cloudflared?.installed ? null : commandRow('Instalar cloudflared', context.commands.install),
+    commandRow('Levantar el túnel', context.commands.quick),
+  );
+
+  const domainHelp = el('div', { class: 'access-help' });
+  if (!context.cloudflared?.installed) domainHelp.append(commandRow('Instalar cloudflared', context.commands.install));
+  ['Iniciar sesión en Cloudflare', 'Crear el túnel', 'Apuntar tu dominio', 'Arrancar el túnel'].forEach((label, index) => {
+    const command = context.commands.domain[index];
+    if (command) domainHelp.append(commandRow(label, command));
+  });
+
+  const result = el('p', { class: 'file-sub', text: '' });
+  const error = el('p', { class: 'auth-error', hidden: true });
+  const test = el('button', { class: 'btn sm', type: 'button', text: 'Probar URL' });
+  test.addEventListener('click', async () => {
+    test.disabled = true;
+    result.textContent = 'Comprobando…';
+    result.className = 'file-sub';
+    try {
+      const outcome = await postJson('/api/admin/access/test', { publicUrl: publicInput.value.trim() });
+      result.textContent = outcome.ok
+        ? `Responde correctamente (${outcome.ms} ms)`
+        : `Todavía no responde: ${outcome.error || `HTTP ${outcome.status}`}`;
+      result.className = outcome.ok ? 'file-sub access-ok' : 'file-sub access-error';
+    } catch (err) {
+      result.textContent = err.message;
+      result.className = 'file-sub access-error';
+    } finally {
+      test.disabled = false;
+    }
+  });
+
+  const box = el('div', { class: 'stack' }, el('label', { class: 'field' }, el('span', { text: 'Tipo de acceso' }), mode));
+  const sync = () => {
+    box.querySelectorAll('.access-mode-block').forEach((node) => node.remove());
+    const block = el('div', { class: 'access-mode-block stack' });
+    if (mode.value === 'quick') {
+      block.append(publicField, quickHelp, el('div', { class: 'access-actions' }, test, result));
+    } else if (mode.value === 'domain') {
+      block.append(domainField, publicField, domainHelp, el('div', { class: 'access-actions' }, test, result));
+    } else {
+      block.append(
+        el('p', { class: 'muted', text: 'Podrás cambiarlo cuando quieras en Administración → Acceso. Los enlaces usarán la dirección desde la que entres.' }),
+      );
+    }
+    box.append(block);
+  };
+  mode.addEventListener('change', sync);
+  sync();
+
+  domainInput.addEventListener('blur', () => {
+    const domain = domainInput.value.trim().replace(/^https?:\/\//, '');
+    if (domain && !publicInput.value.trim()) publicInput.value = `https://${domain}`;
+  });
+
+  const finish = el('button', { class: 'btn primary', type: 'button', text: 'Terminar y entrar' });
+  finish.addEventListener('click', async () => {
+    finish.disabled = true;
+    error.hidden = true;
+    try {
+      await postJson('/api/admin/access', {
+        mode: mode.value,
+        publicUrl: publicInput.value.trim(),
+        domain: domainInput.value.trim(),
+      });
+      location.replace('/');
+    } catch (err) {
+      showError(error, err.message);
+      finish.disabled = false;
+    }
+  });
+  const skip = el('button', { class: 'btn', type: 'button', text: 'Saltar por ahora' });
+  skip.addEventListener('click', () => location.replace('/'));
+
+  card.append(title, subtitle, box, error, el('div', { class: 'auth-actions' }, skip, finish));
+}
+
+async function postJson(pathname, body) {
+  const method = pathname.endsWith('/access') ? 'PUT' : 'POST';
+  const response = await fetch(pathname, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body || {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Error ${response.status}`);
+  return data;
 }
 
 async function main() {

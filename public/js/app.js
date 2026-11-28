@@ -958,13 +958,14 @@ function switchAdminTab(tab) {
   $$('#admin-tabs .tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tab));
   $('#admin-panel-users').hidden = tab !== 'users';
   $('#admin-panel-drives').hidden = tab !== 'drives';
+  $('#admin-panel-access').hidden = tab !== 'access';
   $('#admin-panel-system').hidden = tab !== 'system';
   $('#admin-panel-logs').hidden = tab !== 'logs';
 }
 
 async function loadAdmin() {
   switchAdminTab(state.admin.tab);
-  await Promise.all([loadAdminUsers(), loadAdminDrives(), loadAdminStatus(), loadAdminLogs()]);
+  await Promise.all([loadAdminUsers(), loadAdminDrives(), loadAdminAccess(), loadAdminStatus(), loadAdminLogs()]);
 }
 
 function userRow(user) {
@@ -1548,6 +1549,154 @@ async function runMaintenance(action) {
   } catch (err) {
     toast(err.message, 'error');
   }
+}
+
+/* -------------------------------- acceso ---------------------------------- */
+
+const ACCESS_MODE_LABEL = {
+  local: 'Solo en este equipo o red local',
+  quick: 'Túnel rápido de Cloudflare',
+  domain: 'Mi dominio con Cloudflare',
+};
+
+function commandBlock(label, command) {
+  const row = el('div', { class: 'cmd-row' });
+  row.append(el('code', { class: 'cmd', text: command }));
+  const copy = el('button', { class: 'btn sm', type: 'button', html: `${icon('copy')} Copiar` });
+  copy.addEventListener('click', () => copyText(command));
+  row.append(copy);
+  return el('div', { class: 'cmd-item' }, el('span', { class: 'cmd-label', text: label }), row);
+}
+
+async function loadAdminAccess() {
+  const box = $('#access-panel');
+  box.innerHTML = '';
+  box.append(el('div', { class: 'boot', html: '<span class="spinner"></span>' }));
+  try {
+    const data = await api('/api/admin/access');
+    state.admin.access = data;
+    renderAccessPanel(data);
+  } catch (err) {
+    box.innerHTML = '';
+    box.append(el('div', { class: 'file-sub', text: err.message }));
+  }
+}
+
+function renderAccessPanel(data) {
+  const box = $('#access-panel');
+  box.innerHTML = '';
+
+  const summary = el('dl', { class: 'kv' });
+  const rows = [
+    ['URL en uso', data.effectiveBaseUrl],
+    ['Modo', ACCESS_MODE_LABEL[data.tunnel?.mode] || 'Solo en este equipo o red local'],
+    ['cloudflared', data.cloudflared?.installed ? `instalado (${data.cloudflared.version})` : 'no instalado'],
+  ];
+  for (const [key, value] of rows) {
+    summary.append(el('dt', { text: key }));
+    summary.append(el('dd', { text: value }));
+  }
+  box.append(summary);
+  if (data.envManaged) {
+    box.append(
+      el('p', { class: 'hint', text: 'La URL viene de MYCLOUD_BASE_URL: esa variable tiene prioridad sobre lo que guardes aquí.' }),
+    );
+  }
+
+  const mode = el('select', { class: 'select-sm' });
+  for (const [value, label] of Object.entries(ACCESS_MODE_LABEL)) mode.append(el('option', { value, text: label }));
+  mode.value = data.tunnel?.mode || 'local';
+
+  const publicInput = el('input', { type: 'url', placeholder: 'https://cloud.tudominio.com', value: data.publicUrl || '' });
+  const domainInput = el('input', { type: 'text', placeholder: 'cloud.tudominio.com', value: data.tunnel?.domain || '' });
+
+  const publicField = field('URL pública', publicInput, 'Solo el dominio, sin ruta. Es la que aparece en los enlaces compartidos.');
+  const domainField = field('Tu dominio', domainInput, 'El dominio que vas a apuntar con Cloudflare');
+
+  const quickHelp = el(
+    'div',
+    { class: 'access-help' },
+    el('p', { class: 'muted', text: 'Abre una terminal, ejecuta el comando y copia la URL https://…trycloudflare.com que imprime.' }),
+    data.cloudflared?.installed
+      ? el('div', {})
+      : commandBlock('Instalar cloudflared', data.commands.install),
+    commandBlock('Levantar el túnel', data.commands.quick),
+  );
+
+  const domainHelp = el('div', { class: 'access-help' });
+  if (!data.cloudflared?.installed) domainHelp.append(commandBlock('Instalar cloudflared', data.commands.install));
+  data.commands.domain.forEach((command, index) => {
+    const labels = ['Iniciar sesión en Cloudflare', 'Crear el túnel', 'Apuntar tu dominio', 'Arrancar el túnel'];
+    domainHelp.append(commandBlock(labels[index] || `Paso ${index + 1}`, command));
+  });
+
+  const result = el('p', { class: 'file-sub', id: 'access-test-result', text: '' });
+  const testBtn = el('button', { class: 'btn', type: 'button', html: `${icon('check')} Probar URL` });
+  testBtn.addEventListener('click', async () => {
+    testBtn.disabled = true;
+    result.textContent = 'Comprobando…';
+    try {
+      const outcome = await api('/api/admin/access/test', {
+        method: 'POST',
+        body: { publicUrl: publicInput.value.trim() },
+      });
+      result.textContent = outcome.ok
+        ? `Responde correctamente (${outcome.status} · ${outcome.ms} ms): ${outcome.url}`
+        : `No responde todavía: ${outcome.error || `HTTP ${outcome.status}`}`;
+      result.className = outcome.ok ? 'file-sub access-ok' : 'file-sub access-error';
+    } catch (err) {
+      result.textContent = err.message;
+      result.className = 'file-sub access-error';
+    } finally {
+      testBtn.disabled = false;
+    }
+  });
+
+  const saveBtn = el('button', { class: 'btn primary', type: 'button', text: 'Guardar acceso' });
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true;
+    try {
+      const saved = await api('/api/admin/access', {
+        method: 'PUT',
+        body: {
+          mode: mode.value,
+          publicUrl: publicInput.value.trim(),
+          domain: domainInput.value.trim(),
+        },
+      });
+      state.admin.access = saved;
+      if (state.session) state.session.baseUrl = saved.effectiveBaseUrl;
+      toast('Acceso actualizado', 'ok');
+      renderAccessPanel(saved);
+    } catch (err) {
+      toast(err.message, 'error');
+      saveBtn.disabled = false;
+    }
+  });
+
+  const body = el('div', { class: 'stack' }, field('Cómo se entra', mode));
+  box.append(body);
+
+  function sync() {
+    body.querySelectorAll('.access-mode-block').forEach((node) => node.remove());
+    const current = el('div', { class: 'access-mode-block stack' });
+    if (mode.value === 'quick') current.append(publicField, quickHelp, el('div', { class: 'access-actions' }, testBtn, result));
+    else if (mode.value === 'domain') current.append(domainField, publicField, domainHelp, el('div', { class: 'access-actions' }, testBtn, result));
+    else current.append(el('p', { class: 'muted', text: 'Solo se podrá entrar desde este equipo o desde la red local. Los enlaces usarán la dirección de la petición.' }));
+    body.append(current);
+    body.append(el('div', { class: 'access-save' }, saveBtn));
+  }
+
+  mode.addEventListener('change', sync);
+  sync();
+
+  // Si aún no hay URL pero hay dominio, se propone https://dominio.
+  domainInput.addEventListener('blur', () => {
+    if (!publicInput.value.trim() && domainInput.value.trim()) {
+      publicInput.value = `https://${domainInput.value.trim().replace(/^https?:\/\//, '')}`;
+    }
+  });
+
 }
 
 /* -------------------------------- ajustes --------------------------------- */

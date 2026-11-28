@@ -1108,6 +1108,9 @@ input[type="password"],
 input[type="text"],
 input[type="search"],
 input[type="number"],
+input[type="url"],
+input[type="email"],
+input[type="datetime-local"],
 select,
 textarea {
   height: 38px;
@@ -2474,4 +2477,87 @@ body.uploading .toasts {
 
 .stat-grid {
   grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+}
+
+/* --- acceso público: comandos, prueba y asistente --- */
+.access-help {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmd-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cmd-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cmd {
+  flex: 1;
+  min-width: 200px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-soft);
+  color: var(--ink-soft);
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 0.76rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.access-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.access-ok {
+  color: var(--ok-ink);
+}
+
+.access-error {
+  color: var(--danger-ink);
+}
+
+.access-save {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.access-mode-block {
+  margin-top: 4px;
+}
+
+.auth-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.auth-card .select-sm {
+  width: 100%;
+}
+
+.cmd-row .btn {
+  flex: none;
 }

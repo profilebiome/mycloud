@@ -302,6 +302,7 @@
             <div class="tabs" id="admin-tabs">
               <button class="tab active" type="button" data-tab="users">Usuarios</button>
               <button class="tab" type="button" data-tab="drives">Discos</button>
+              <button class="tab" type="button" data-tab="access">Acceso</button>
               <button class="tab" type="button" data-tab="system">Sistema</button>
               <button class="tab" type="button" data-tab="logs">Registro</button>
             </div>
@@ -344,6 +345,16 @@
                 </button>
               </div>
               <div id="admin-drive-list"></div>
+            </div>
+
+            <div id="admin-panel-access" class="card" hidden>
+              <div class="admin-head">
+                <div class="admin-head-text">
+                  <h2>Acceso público</h2>
+                  <p class="muted">Cómo se entra a MyCloud y qué dominio usan los enlaces que compartes.</p>
+                </div>
+              </div>
+              <div id="access-panel"></div>
             </div>
 
             <div id="admin-panel-system" hidden>
