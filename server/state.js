@@ -16,6 +16,9 @@ const DEFAULTS = {
   // Preferencias de la plataforma
   drives: { hidden: [] },
   theme: 'dark',
+  // Acceso público (la URL que deben usar los enlaces compartidos)
+  publicUrl: '',
+  tunnel: { mode: 'local', domain: '', quickUrl: '', updatedAt: 0 },
 };
 
 export const settings = new JsonStore(path.join(DATA_DIR, 'settings.json'), DEFAULTS);
@@ -58,4 +61,35 @@ export function setTheme(value) {
   settings.data.theme = value === 'light' ? 'light' : 'dark';
   settings.flush();
   return settings.data.theme;
+}
+
+/* ------------------------------ acceso público ---------------------------- */
+
+export function publicUrl() {
+  return String(settings.data.publicUrl || '').replace(/\/+$/, '');
+}
+
+const TUNNEL_MODES = ['local', 'quick', 'domain'];
+
+export function tunnelConfig() {
+  const value = settings.data.tunnel && typeof settings.data.tunnel === 'object' ? settings.data.tunnel : {};
+  return {
+    mode: TUNNEL_MODES.includes(value.mode) ? value.mode : 'local',
+    domain: String(value.domain || ''),
+    quickUrl: String(value.quickUrl || ''),
+    updatedAt: Number(value.updatedAt) || 0,
+  };
+}
+
+/** Guarda la URL pública y el tipo de acceso. Ya validado en el llamador. */
+export function setPublicAccess({ publicUrl: url = '', mode = 'local', domain = '', quickUrl = '' } = {}) {
+  settings.data.publicUrl = String(url || '').replace(/\/+$/, '');
+  settings.data.tunnel = {
+    mode: TUNNEL_MODES.includes(mode) ? mode : 'local',
+    domain: String(domain || '').trim(),
+    quickUrl: String(quickUrl || '').trim(),
+    updatedAt: Date.now(),
+  };
+  settings.flush();
+  return { publicUrl: publicUrl(), tunnel: tunnelConfig() };
 }

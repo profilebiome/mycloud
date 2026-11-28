@@ -61,9 +61,10 @@ import {
   verifyUserPassword,
 } from './users.js';
 import { allDrives, isVisiblePath, visibleDrives } from './drives.js';
-import { hiddenDrives, setHiddenDrives, theme } from './state.js';
+import { hiddenDrives, publicUrl, setHiddenDrives, setPublicAccess, theme, tunnelConfig } from './state.js';
 import { appendLog, clearLogs, listLogs, logSummary, scopes as logScopes } from './logs.js';
 import { checkUpdate, installUpdate, startUpdateChecks, updateState } from './updater.js';
+import { accessCommands, cloudflaredStatus, localTarget } from './tunnel.js';
 import {
   allShares,
   checkSharePassword,
@@ -132,8 +133,30 @@ function isHttps(req) {
 
 function baseUrl(req) {
   if (PUBLIC_BASE_URL) return PUBLIC_BASE_URL;
+  const stored = publicUrl();
+  if (stored) return stored;
   const host = req.headers['x-forwarded-host'] || req.headers.host || `${HOST}:${PORT}`;
   return `${isHttps(req) ? 'https' : 'http'}://${host}`;
+}
+
+/** Solo la raíz: https://dominio (sin ruta, sin barra final). */
+function normalizePublicUrl(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  let parsed;
+  try {
+    parsed = new URL(text);
+  } catch {
+    throw new HttpError(400, 'La URL pública no es una dirección válida (ejemplo: https://cloud.tudominio.com)');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new HttpError(400, 'La URL pública debe empezar por http:// o https://');
+  }
+  if (parsed.pathname && parsed.pathname !== '/') {
+    throw new HttpError(400, 'La URL pública debe ser solo el dominio, sin ruta');
+  }
+  if (parsed.search || parsed.hash) throw new HttpError(400, 'La URL pública no puede llevar parámetros');
+  return parsed.origin;
 }
 
 function clientIp(req) {
@@ -251,28 +274,70 @@ function serveStatic(req, res, urlPath) {
 async function handleSession(req, res) {
   const user = currentUser(req);
   const drives = user ? await visibleDrives() : [];
+  const configured = isConfigured();
+  const setup = configured && user ? null : await setupInfo();
   json(res, 200, {
     appName: APP_NAME,
-    configured: isConfigured(),
+    configured,
     authenticated: Boolean(user),
     user: user ? publicUser(user) : null,
     baseUrl: baseUrl(req),
+    publicUrl: publicUrl(),
+    accessMode: tunnelConfig().mode,
     platform: process.platform,
     platformLabel: platformLabel(),
     hostname: os.hostname(),
     envManaged: hasEnvPassword(),
     theme: theme(),
     drives: drives.map((drive) => ({ name: drive.name, label: drive.label, path: drive.root })),
+    setup,
   });
+}
+
+/** Datos para terminar de configurar en el asistente de primer uso. */
+async function setupInfo() {
+  const cloudflared = await cloudflaredStatus();
+  return {
+    localTarget: localTarget(),
+    localUrl: baseUrl({ headers: {}, socket: {} }),
+    port: PORT,
+    cloudflared,
+    commands: accessCommands(),
+    publicUrl: publicUrl(),
+    envBaseUrl: Boolean(PUBLIC_BASE_URL),
+  };
 }
 
 async function handleSetup(req, res) {
   if (isConfigured()) throw new HttpError(409, 'MyCloud ya tiene usuarios configurados');
-  const { username, password } = await readJsonBody(req);
+  const { username, password, access } = await readJsonBody(req);
   const user = createUser({ username: username || 'admin', password, role: 'admin', kind: 'fijo' });
+
+  // El asistente puede dejar configurado el acceso público en el mismo paso.
+  if (access && typeof access === 'object') {
+    const url = normalizePublicUrl(access.publicUrl || '');
+    setPublicAccess({
+      publicUrl: url,
+      mode: access.mode,
+      domain: access.domain,
+      quickUrl: access.quickUrl,
+    });
+  }
+
   appendLog('info', 'acceso', `Primer administrador creado: ${user.username}`);
   addCookie(res, req, SESSION_COOKIE, createSessionTicket(user), SESSION_TTL_MS);
-  json(res, 201, { ok: true, user: publicUser(user) });
+  json(res, 201, { ok: true, user: publicUser(user), setup: await setupInfo(), access: accessInfo(req) });
+}
+
+function accessInfo(req) {
+  return {
+    publicUrl: publicUrl(),
+    effectiveBaseUrl: baseUrl(req),
+    envManaged: Boolean(PUBLIC_BASE_URL),
+    tunnel: tunnelConfig(),
+    localTarget: localTarget(),
+    commands: accessCommands(),
+  };
 }
 
 async function handleLogin(req, res) {
@@ -884,6 +949,76 @@ async function handleClientError(req, res) {
   json(res, 202, { ok: true });
 }
 
+/* ---------------------------- acceso público ----------------------------- */
+
+async function handleAdminAccess(req, res) {
+  requireUser(req, 'system:manage');
+  json(res, 200, {
+    ...accessInfo(req),
+    cloudflared: await cloudflaredStatus(),
+    platform: process.platform,
+  });
+}
+
+async function handleAdminSetAccess(req, res) {
+  const actor = requireUser(req, 'system:manage');
+  const body = await readJsonBody(req);
+  const mode = ['local', 'quick', 'domain'].includes(body.mode) ? body.mode : 'local';
+  const domain = String(body.domain || '').trim();
+  const quickUrl = String(body.quickUrl || '').trim();
+  const url = normalizePublicUrl(body.publicUrl || '');
+
+  if (mode === 'domain' && !url) {
+    throw new HttpError(400, 'Indica la URL de tu dominio (por ejemplo https://cloud.tudominio.com)');
+  }
+  if (mode === 'quick' && url && !/^https:\/\//i.test(url)) {
+    throw new HttpError(400, 'La URL del túnel de Cloudflare debe ser https://…');
+  }
+
+  const saved = setPublicAccess({ publicUrl: url, mode, domain, quickUrl });
+  appendLog(
+    'info',
+    'acceso',
+    `«${actor.username}» configuró el acceso público`,
+    url ? `${mode} · ${url}` : 'solo red local',
+  );
+  json(res, 200, { ...accessInfo(req), ...saved, cloudflared: await cloudflaredStatus() });
+}
+
+async function handleAdminTestAccess(req, res) {
+  requireUser(req, 'system:manage');
+  const body = await readJsonBody(req).catch(() => ({}));
+  const target = normalizePublicUrl(body.publicUrl || '') || publicUrl() || baseUrl(req);
+  const started = Date.now();
+  try {
+    const response = await fetch(`${target}/healthz`, {
+      signal: AbortSignal.timeout(8000),
+      headers: { 'cache-control': 'no-cache' },
+    });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    json(res, 200, {
+      ok: response.ok && Boolean(data?.ok),
+      status: response.status,
+      ms: Date.now() - started,
+      url: target,
+      app: data?.app || '',
+    });
+  } catch (err) {
+    json(res, 200, {
+      ok: false,
+      status: 0,
+      ms: Date.now() - started,
+      url: target,
+      error: err.message,
+    });
+  }
+}
+
 /* ---------------------------- actualizaciones ----------------------------- */
 
 async function handleAdminUpdate(req, res) {
@@ -973,6 +1108,13 @@ const API_ROUTES = [
   },
   { path: /^\/api\/admin\/logs$/, methods: ['GET'], run: ({ req, res, url }) => handleAdminLogs(req, res, url) },
   { path: /^\/api\/admin\/logs$/, methods: ['DELETE'], run: ({ req, res }) => handleAdminClearLogs(req, res) },
+  { path: /^\/api\/admin\/access$/, methods: ['GET'], run: ({ req, res }) => handleAdminAccess(req, res) },
+  { path: /^\/api\/admin\/access$/, methods: ['PUT'], run: ({ req, res }) => handleAdminSetAccess(req, res) },
+  {
+    path: /^\/api\/admin\/access\/test$/,
+    methods: ['POST'],
+    run: ({ req, res }) => handleAdminTestAccess(req, res),
+  },
   { path: /^\/api\/admin\/update$/, methods: ['GET'], run: ({ req, res }) => handleAdminUpdate(req, res) },
   {
     path: /^\/api\/admin\/update\/check$/,
