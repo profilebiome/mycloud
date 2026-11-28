@@ -68,6 +68,7 @@ import { appendLog, clearLogs, listLogs, logSummary, scopes as logScopes } from 
 import { checkUpdate, installUpdate, startUpdateChecks, updateState } from './updater.js';
 import {
   accessCommands,
+  assertAvailableDomain,
   cloudflaredStatus,
   connectNamedTunnel,
   installCloudflared,
@@ -84,7 +85,7 @@ import {
   stopQuickTunnel,
   tunnelRuntime,
 } from './tunnel.js';
-import { DOWNLOADS, buildDownload } from './packaging.js';
+import { buildDownload } from './packaging.js';
 import {
   allShares,
   checkSharePassword,
@@ -1208,6 +1209,13 @@ async function handleAdminConnectNamed(req, res) {
   hostname = hostname.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/\.$/, '').toLowerCase();
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(hostname)) {
     throw new HttpError(400, 'Escribe un dominio válido (por ejemplo cloud.tudominio.com)');
+  }
+  // El dominio del sitio oficial de descargas no se puede reclamar: el túnel
+  // reescribiría su DNS y dejaría la web con el error 1033.
+  try {
+    assertAvailableDomain(hostname);
+  } catch (err) {
+    throw new HttpError(400, err.message);
   }
 
   try {

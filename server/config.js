@@ -11,7 +11,7 @@ export const DATA_DIR = process.env.MYCLOUD_DATA_DIR
   ? path.resolve(process.env.MYCLOUD_DATA_DIR)
   : path.join(ROOT_DIR, 'data');
 
-const rawPort = Number(process.env.PORT);
+const rawPort = Number(process.env.PORT || process.env.MYCLOUD_PORT);
 export const PORT = Number.isInteger(rawPort) && rawPort > 0 && rawPort < 65536 ? rawPort : 8090;
 export const HOST = (process.env.HOST || process.env.MYCLOUD_HOST || '127.0.0.1').trim() || '127.0.0.1';
 

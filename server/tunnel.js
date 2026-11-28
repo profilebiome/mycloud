@@ -34,6 +34,22 @@ const ASSETS = {
 const CACHE_MS = 60_000;
 let versionCache = { at: 0, value: null };
 
+// Dominios que ya son de otro sitio: el túnel de la app nunca debe reescribir su
+// DNS (es lo que dejaba el dominio oficial con el error 1033).
+const RESERVED_DOMAINS = new Set(['mycloud.profilebio.me', 'www.mycloud.profilebio.me']);
+
+/** Lanza un error explicativo si el dominio pertenece al sitio oficial. */
+export function assertAvailableDomain(domain) {
+  const clean = String(domain || '').trim().toLowerCase().replace(/\.$/, '');
+  if (!RESERVED_DOMAINS.has(clean)) return;
+  const error = new Error(
+    `${clean} es el sitio oficial de descargas de MyCloud y no puede apuntar a tu panel. ` +
+      'Usa otro subdominio, por ejemplo cloud.tudominio.com.',
+  );
+  error.code = 'RESERVED_DOMAIN';
+  throw error;
+}
+
 const install = { status: 'idle', progress: 0, error: '', startedAt: 0, finishedAt: 0 };
 let quick = { child: null, url: '', startedAt: 0, error: '', waiters: [] };
 
@@ -467,6 +483,7 @@ export function stopNamedTunnel() {
 export async function connectNamedTunnel(hostname, { tunnelName = '' } = {}) {
   const domain = String(hostname || '').trim().toLowerCase();
   if (!domain) throw new Error('Indica el dominio que quieres usar');
+  assertAvailableDomain(domain);
   if (!fs.existsSync(CERT_FILE)) {
     const error = new Error('Primero hay que iniciar sesión en Cloudflare (una sola vez)');
     error.code = 'NEED_LOGIN';
