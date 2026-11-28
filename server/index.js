@@ -3,6 +3,7 @@ import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -240,6 +241,23 @@ async function assertVisiblePath(target) {
 
 function platformLabel() {
   return process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : process.platform;
+}
+
+/** Abre una URL en el navegador del equipo (sin bloquear ni fallar si no hay). */
+function openInBrowser(url) {
+  const [command, args] =
+    process.platform === 'win32'
+      ? ['cmd', ['/c', 'start', '""', url]]
+      : process.platform === 'darwin'
+        ? ['open', [url]]
+        : ['xdg-open', [url]];
+  try {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => {});
+    child.unref();
+  } catch {
+    /* la URL queda en la consola */
+  }
 }
 
 /* ------------------------------- middleware ------------------------------- */
@@ -1569,19 +1587,44 @@ migrateLegacyAdmin();
 syncEnvAdmin();
 
 server.listen(PORT, HOST, () => {
-  const host = HOST === '0.0.0.0' ? 'localhost' : HOST;
-  console.log(`[${APP_NAME}] escuchando en http://${host}:${PORT}`);
+  const localHost = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST;
+  const panelUrl = `http://${localHost}:${PORT}`;
+  const firstRun = !isConfigured();
+  console.log(`[${APP_NAME}] escuchando en ${panelUrl}`);
   console.log(`[${APP_NAME}] proceso ${process.pid}`);
   console.log(`[${APP_NAME}] datos en ${DATA_DIR}`);
   console.log(`[${APP_NAME}] ${usersCount()} usuario(s) · versión ${VERSION}`);
-  if (!isConfigured()) console.log(`[${APP_NAME}] primera vez: abre la web y crea el usuario administrador`);
-  appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en http://${host}:${PORT}`);
+  if (firstRun) console.log(`[${APP_NAME}] primera vez: abre la web y crea el usuario administrador`);
+  console.log('');
+  console.log(`  Panel:  ${panelUrl}`);
+  console.log('  Ahí se configura todo: usuario administrador, discos, usuarios y roles,');
+  console.log('  acceso público (Cloudflare), registro y actualizaciones.');
+  console.log('  Deja esta ventana abierta; Ctrl+C para detenerlo.');
+  console.log('');
+
+  // Primera vez: el panel se abre solo (MYCLOUD_OPEN=0 lo desactiva, =1 lo fuerza).
+  const shouldOpen = process.env.MYCLOUD_OPEN === '1' || (firstRun && process.env.MYCLOUD_OPEN !== '0');
+  if (shouldOpen) setTimeout(() => openInBrowser(panelUrl), 800).unref();
+
+  appendLog('info', 'servidor', `MyCloud ${VERSION} iniciado en ${panelUrl}`);
   cleanTmpDir();
   startUpdateChecks();
   // Si el acceso configurado es el túnel rápido, se reanuda solo.
   resumeQuickTunnel().catch(() => {});
   // Si es un dominio propio, se reconecta el túnel con nombre.
   resumeNamedTunnel().catch(() => {});
+});
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`\n[${APP_NAME}] el puerto ${PORT} ya está ocupado por otro programa.`);
+    console.error(`[${APP_NAME}] arranca en otro puerto:`);
+    console.error(`[${APP_NAME}]   Windows      set MYCLOUD_PORT=8091 && node server\\index.js`);
+    console.error(`[${APP_NAME}]   Linux/macOS  MYCLOUD_PORT=8091 node server/index.js`);
+    process.exit(1);
+  }
+  console.error(`[${APP_NAME}] no se pudo arrancar: ${error.message}`);
+  process.exit(1);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

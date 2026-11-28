@@ -81,6 +81,7 @@ fi
 echo
 step "Arrancando MyCloud en http://127.0.0.1:$PORT"
 echo '   (deja esta terminal abierta; Ctrl+C para detenerlo)'
+echo '   El panel se abre solo en el navegador.'
 echo
 cd "$TARGET"
 PORT="$PORT" exec ./iniciar.sh

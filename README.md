@@ -92,14 +92,19 @@ node server/index.js
 npm start
 ```
 
-Abre <http://127.0.0.1:8090>. La primera vez te guía un **asistente de dos pasos**:
+Abre <http://127.0.0.1:8090> (en el primer arranque se abre solo) y sigue el asistente.
+La primera vez te guía un **asistente de dos pasos**:
 
 1. Crear el **usuario administrador** (usuario + contraseña).
 2. Elegir **cómo se entra**: solo en tu equipo/red local, túnel rápido de Cloudflare
    o tu dominio con Cloudflare. El asistente te da los comandos exactos (ya con tu
    puerto) para copiar, permite **probar la URL** y guarda el dominio para los enlaces.
 
-Puedes saltar el paso 2 y configurarlo más tarde en **Administración → Acceso**.
+Puedes saltar el paso 2 y configurarlo más tarde en **Administración → Acceso**. Desde
+esa pestaña se instala `cloudflared` (Windows, Linux y macOS), se crea el túnel, se
+apunta tu dominio y se comprueba la URL pública, sin tocar la terminal.
+
+> Si no quieres que se abra el navegador: `MYCLOUD_OPEN=0`. Para forzarlo: `MYCLOUD_OPEN=1`.
 
 Para desarrollo con recarga automática del servidor:
 
@@ -336,6 +341,7 @@ Variables de entorno opcionales:
 | `MYCLOUD_DATA_DIR` | `./data` | Carpeta de ajustes, usuarios, enlaces y registro |
 | `MYCLOUD_PASSWORD` | — | Fija/sincroniza la contraseña del usuario `admin` al arrancar |
 | `MYCLOUD_PORT` | — | Alias de `PORT` (lo usan los instaladores y `iniciar.sh`) |
+| `MYCLOUD_OPEN` | automático | `1` abre el panel en el navegador al arrancar, `0` no lo abre (por defecto se abre solo la primera vez) |
 | `MYCLOUD_UPDATE_URL` | — | Manifiesto JSON de actualizaciones |
 | `MYCLOUD_UPDATE_HOURS` | `6` | Cada cuántas horas se busca una versión nueva |
 

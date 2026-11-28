@@ -106,7 +106,7 @@ if ($env:MYCLOUD_NO_START -eq '1') {
 Write-Host ''
 Write-Step "Arrancando MyCloud en http://127.0.0.1:$port"
 Write-Host '   (deja esta ventana abierta; Ctrl+C para detenerlo)'
-Write-Host "   Cuando aparezca el mensaje de escucha, abre http://127.0.0.1:$port"
+Write-Host '   El panel se abrira solo en el navegador.'
 Write-Host ''
 Set-Location $target
 $env:PORT = $port
