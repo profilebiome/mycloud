@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -340,19 +340,51 @@ function lanUrls(host = listenHost) {
 
 /** Abre una URL en el navegador del equipo (sin bloquear ni fallar si no hay). */
 function openInBrowser(url) {
-  const [command, args] =
+  const attempts =
     process.platform === 'win32'
-      ? ['cmd', ['/c', 'start', '""', url]]
+      ? [
+          ['cmd', ['/c', 'start', '', url]],
+          ['rundll32', ['url.dll,FileProtocolHandler', url]],
+          ['explorer.exe', [url]],
+        ]
       : process.platform === 'darwin'
-        ? ['open', [url]]
-        : ['xdg-open', [url]];
-  try {
-    const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
-    child.on('error', () => {});
-    child.unref();
-  } catch {
-    /* la URL queda en la consola */
+        ? [['open', [url]]]
+        : [
+            ['xdg-open', [url]],
+            ['gio', ['open', url]],
+          ];
+  for (const [command, args] of attempts) {
+    try {
+      const result = spawnSync(command, args, { timeout: 5000, windowsHide: true, stdio: 'ignore' });
+      if (!result.error) return true;
+    } catch {
+      /* se prueba el siguiente */
+    }
   }
+  logToFile(`no se pudo abrir el navegador para ${url}`);
+  return false;
+}
+
+/** Registro de arranque para cuando no hay consola (instalador de Windows). */
+function logToFile(message, detail = '') {
+  try {
+    const line = `${new Date().toISOString()} ${message}${detail ? ` → ${detail}` : ''}\n`;
+    fs.appendFileSync(path.join(DATA_DIR, 'mycloud.log'), line);
+  } catch {
+    /* sin registro tampoco pasa nada */
+  }
+}
+
+/** ¿Este puerto ya lo ocupa un MyCloud nuestro? Devuelve su URL o ''. */
+async function runningInstanceUrl() {
+  try {
+    const response = await fetch(`http://127.0.0.1:${PORT}/healthz`, { signal: AbortSignal.timeout(2500) });
+    const body = await response.json();
+    if (response.ok && body.app === APP_NAME) return `http://127.0.0.1:${PORT}`;
+  } catch {
+    /* no hay nadie escuchando */
+  }
+  return '';
 }
 
 /* ------------------------------- middleware ------------------------------- */
@@ -393,8 +425,19 @@ function serveStatic(req, res, urlPath) {
 
   res.setHeader('Content-Type', STATIC_TYPES[path.extname(full).toLowerCase()] || 'application/octet-stream');
   res.setHeader('Content-Length', String(stats.size));
-  res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Last-Modified', stats.mtime.toUTCString());
+  // El panel se cambia al actualizar: el HTML nunca se guarda en caché; los
+  // recursos se revalidan con ETag (respuesta 304 si no cambiaron).
+  const isHtml = path.extname(full).toLowerCase() === '.html';
+  const etag = `W/"${stats.size.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}"`;
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', isHtml ? 'no-store' : 'no-cache');
+  if (!isHtml && req.headers['if-none-match'] === etag) {
+    res.removeHeader('Content-Length');
+    res.writeHead(304);
+    res.end();
+    return;
+  }
   res.writeHead(200);
   if (req.method === 'HEAD') {
     res.end();
@@ -1785,14 +1828,38 @@ startListening();
 
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {
-    console.error(`\n[${APP_NAME}] el puerto ${PORT} ya está ocupado por otro programa.`);
-    console.error(`[${APP_NAME}] arranca en otro puerto:`);
-    console.error(`[${APP_NAME}]   Windows      set MYCLOUD_PORT=8091 && node server\\index.js`);
-    console.error(`[${APP_NAME}]   Linux/macOS  MYCLOUD_PORT=8091 node server/index.js`);
-    process.exit(1);
+    // Lo más habitual al pulsar dos veces el acceso directo: ya hay un MyCloud
+    // en ese puerto. Si es nuestro, se abre el panel y se sale sin ruido.
+    void (async () => {
+      const url = await runningInstanceUrl();
+      if (url) {
+        logToFile(`ya había un MyCloud en marcha en el puerto ${PORT}`);
+        console.log(`[${APP_NAME}] ya estaba en marcha en ${url}`);
+        const wantsOpen = CLI_FLAGS.has('--open') || process.env.MYCLOUD_OPEN === '1';
+        if (wantsOpen) openInBrowser(url);
+        process.exit(0);
+      }
+      logToFile(`el puerto ${PORT} está ocupado por otro programa`);
+      console.error(`\n[${APP_NAME}] el puerto ${PORT} ya está ocupado por otro programa.`);
+      console.error(`[${APP_NAME}] arranca en otro puerto:`);
+      console.error(`[${APP_NAME}]   Windows      set MYCLOUD_PORT=8091 && node server\\index.js`);
+      console.error(`[${APP_NAME}]   Linux/macOS  MYCLOUD_PORT=8091 node server/index.js`);
+      process.exit(1);
+    })();
+    return;
   }
+  logToFile(`no se pudo arrancar: ${error.message}`);
   console.error(`[${APP_NAME}] no se pudo arrancar: ${error.message}`);
   process.exit(1);
+});
+
+process.on('uncaughtException', (error) => {
+  logToFile('uncaughtException', error?.stack || String(error));
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason) => {
+  logToFile('unhandledRejection', reason?.stack || String(reason));
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

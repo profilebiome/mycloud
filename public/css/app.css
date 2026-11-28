@@ -2693,3 +2693,164 @@ details.manual[open] summary {
   border-color: var(--line-strong);
   background: rgba(255, 255, 255, 0.03);
 }
+
+/* --------------------------- acceso: modos y pasos ------------------------ */
+
+.access-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+}
+
+.access-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.access-summary-url {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  min-width: 0;
+}
+
+.access-summary-url code {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.access-note {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 16px 0 4px;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.mode-card:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-soft);
+}
+
+.mode-card:active {
+  transform: translateY(1px);
+}
+
+.mode-card.on {
+  border-color: var(--accent);
+  background: rgba(75, 159, 255, 0.08);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.mode-card strong {
+  font-size: 0.92rem;
+}
+
+.mode-card span {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.access-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.access-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.access-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.access-step + .access-step {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.access-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.access-step-body strong {
+  font-size: 0.9rem;
+}
+
+.step-num {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-soft);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.access-substep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+}
+
+.access-substep select {
+  flex: 1;
+  min-width: 0;
+}
+
+.access-block .access-actions input[type="text"],
+.access-block .access-actions input[type="url"] {
+  flex: 1;
+  min-width: 200px;
+}
