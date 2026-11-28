@@ -15,6 +15,24 @@ de actividad y actualizaciones que se instalan desde la propia app.
 
 ---
 
+## Instalación desde este repositorio
+
+Requisito: **Node.js 20 o superior** (no hay dependencias que instalar).
+
+```bash
+# 1. Clona el proyecto
+git clone https://github.com/profilebiome/mycloud.git
+cd mycloud
+
+# 2. Arranca (Windows, macOS o Linux)
+node server/index.js
+```
+
+Abre <http://127.0.0.1:8090> y sigue el asistente. Para desarrollo con recarga
+automática: `npm run dev`.
+
+---
+
 ## Arranque rápido
 
 ```bash
