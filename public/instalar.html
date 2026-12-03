@@ -70,18 +70,6 @@
         overflow-x: hidden;
       }
 
-      /* Una sola luz muy tenue arriba; nada de resplandores ni rejillas. */
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-        pointer-events: none;
-        background:
-          radial-gradient(1100px 420px at 22% -18%, rgba(31, 163, 232, 0.14), transparent 72%),
-          linear-gradient(180deg, #05080d, #05080d 60%, #070b11);
-      }
-
       a {
         color: inherit;
         text-decoration: none;
@@ -128,9 +116,7 @@
         position: sticky;
         top: 0;
         z-index: 30;
-        background: rgba(5, 8, 13, 0.82);
-        backdrop-filter: blur(12px) saturate(120%);
-        -webkit-backdrop-filter: blur(12px) saturate(120%);
+        background: var(--bg);
         border-bottom: 1px solid var(--line);
       }
 
@@ -666,18 +652,6 @@
         margin-top: clamp(10px, 1.4vw, 18px);
         height: clamp(280px, 34vw, 430px);
         z-index: 2;
-      }
-
-      .stage-glow {
-        position: absolute;
-        left: 50%;
-        top: 40%;
-        width: min(760px, 90%);
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-        background: radial-gradient(circle, rgba(31, 163, 232, 0.26), transparent 62%);
-        filter: blur(10px);
-        pointer-events: none;
       }
 
       .stage svg.scene {
@@ -1610,7 +1584,6 @@
             por tu dominio: no hay servidores de nadie más en el camino.
           </p>
           <div class="stage" aria-hidden="true" data-stage>
-            <div class="stage-glow"></div>
             <svg class="scene" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid meet">
               <defs>
                 <linearGradient id="barGrad" x1="0" x2="1">
