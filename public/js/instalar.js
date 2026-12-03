@@ -173,6 +173,74 @@
     });
   }
 
+  /* ------------------ la línea de los pasos se dibuja al bajar ------------ */
+  var steps = document.querySelector('[data-steps]');
+  var stepsPath = document.querySelector('[data-steps-path]');
+  if (steps && stepsPath) {
+    var drawSteps = function () {
+      var rect = steps.getBoundingClientRect();
+      var viewport = window.innerHeight || 800;
+      var start = viewport * 0.86;
+      var progress = (start - rect.top) / (viewport * 0.55 + rect.height * 0.4);
+      progress = Math.max(0, Math.min(1, progress));
+      stepsPath.style.strokeDashoffset = String(1000 - 1000 * progress);
+    };
+    if (reduceMotion) {
+      stepsPath.style.strokeDashoffset = '0';
+    } else {
+      window.addEventListener('scroll', drawSteps, { passive: true });
+      window.addEventListener('resize', drawSteps);
+      drawSteps();
+    }
+  }
+
+  /* ------------------- la escena respira con el ratón y el scroll -------- */
+  var stage = document.querySelector('[data-stage]');
+  var layers = stage ? Array.prototype.slice.call(stage.querySelectorAll('[data-depth]')) : [];
+  var pointer = { x: 0, y: 0 };
+  var target = { x: 0, y: 0 };
+  var sceneTicking = false;
+
+  function placeScene() {
+    var rect = stage.getBoundingClientRect();
+    var viewport = window.innerHeight || 800;
+    var progress = Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - viewport / 2) / (viewport * 0.9)));
+    layers.forEach(function (layer) {
+      var depth = parseFloat(layer.dataset.depth) || 1;
+      var tx = pointer.x * 12 * depth;
+      var ty = pointer.y * 9 * depth + progress * 22 * depth;
+      layer.style.transform = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0)';
+    });
+    sceneTicking = false;
+  }
+
+  function queueScene() {
+    if (sceneTicking) return;
+    sceneTicking = true;
+    window.requestAnimationFrame(placeScene);
+  }
+
+  if (stage && layers.length && !reduceMotion) {
+    window.addEventListener('scroll', queueScene, { passive: true });
+    window.addEventListener('resize', queueScene);
+    if (window.matchMedia('(pointer: fine)').matches) {
+      stage.addEventListener('pointermove', function (event) {
+        var rect = stage.getBoundingClientRect();
+        target.x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+        target.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        pointer.x += (target.x - pointer.x) * 0.16;
+        pointer.y += (target.y - pointer.y) * 0.16;
+        queueScene();
+      });
+      stage.addEventListener('pointerleave', function () {
+        pointer.x = 0;
+        pointer.y = 0;
+        queueScene();
+      });
+    }
+    placeScene();
+  }
+
   /* --------------------- la ventana acompaña un poco al scroll ------------ */
   var product = document.querySelector('[data-product]');
   if (product && !reduceMotion && window.matchMedia('(min-width: 961px)').matches) {

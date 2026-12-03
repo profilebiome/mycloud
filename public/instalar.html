@@ -660,6 +660,299 @@
         color: var(--ink);
       }
 
+      /* ============================================================ escenario */
+      .stage {
+        position: relative;
+        margin-top: clamp(10px, 1.4vw, 18px);
+        height: clamp(280px, 34vw, 430px);
+        z-index: 2;
+      }
+
+      .stage-glow {
+        position: absolute;
+        left: 50%;
+        top: 40%;
+        width: min(760px, 90%);
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(circle, rgba(31, 163, 232, 0.26), transparent 62%);
+        filter: blur(10px);
+        pointer-events: none;
+      }
+
+      .stage svg.scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+
+      /* Capas: cada una recibe su propio desplazamiento con el ratón y el scroll. */
+      .layer {
+        transform-box: fill-box;
+        will-change: transform;
+      }
+
+      .paths path {
+        fill: none;
+        stroke: rgba(122, 190, 245, 0.55);
+        stroke-width: 1.6;
+        stroke-dasharray: 5 9;
+        stroke-linecap: round;
+        animation: dash 9s linear infinite;
+      }
+
+      .paths path:nth-child(2) {
+        animation-duration: 11s;
+      }
+
+      .paths path:nth-child(3) {
+        animation-duration: 13s;
+      }
+
+      @keyframes dash {
+        to {
+          stroke-dashoffset: -140;
+        }
+      }
+
+      .packet {
+        fill: #bfe8ff;
+        filter: drop-shadow(0 0 6px rgba(143, 212, 255, 0.9));
+      }
+
+      .panel-shadow {
+        fill: rgba(0, 0, 0, 0.6);
+        filter: blur(20px);
+      }
+
+      .panel-body {
+        fill: #0f1723;
+        stroke: rgba(166, 208, 255, 0.42);
+        stroke-width: 1.4;
+      }
+
+      .panel-bar {
+        fill: rgba(255, 255, 255, 0.05);
+      }
+
+      .panel-line {
+        fill: rgba(255, 255, 255, 0.09);
+        rx: 3;
+      }
+
+      .panel-side {
+        fill: rgba(255, 255, 255, 0.04);
+      }
+
+      .panel-drive {
+        fill: rgba(31, 163, 232, 0.2);
+        stroke: rgba(122, 190, 245, 0.55);
+        stroke-width: 0.8;
+      }
+
+      .bar-track {
+        fill: rgba(255, 255, 255, 0.1);
+      }
+
+      .bar-fill {
+        fill: url(#barGrad);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+
+      .is-ready .bar-fill {
+        animation: barFill 1.5s var(--ease-out) 0.5s forwards;
+      }
+
+      @keyframes barFill {
+        to {
+          transform: scaleX(1);
+        }
+      }
+
+      .device-body {
+        fill: rgba(15, 22, 32, 0.96);
+        stroke: rgba(178, 206, 236, 0.26);
+        stroke-width: 1.2;
+      }
+
+      .device-screen {
+        fill: rgba(31, 163, 232, 0.14);
+      }
+
+      .device-line {
+        fill: rgba(255, 255, 255, 0.16);
+      }
+
+      .domain-pill {
+        fill: rgba(127, 211, 255, 0.16);
+        stroke: rgba(127, 211, 255, 0.5);
+        stroke-width: 1;
+      }
+
+      .domain-text {
+        fill: #d8f3ff;
+        font-family: var(--mono);
+        font-size: 11.5px;
+        letter-spacing: 0.02em;
+      }
+
+      .float-a {
+        animation: float 7s ease-in-out infinite;
+      }
+
+      .float-b {
+        animation: float 9s ease-in-out -2s infinite;
+      }
+
+      .float-c {
+        animation: float 8s ease-in-out -4s infinite;
+      }
+
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-7px);
+        }
+      }
+
+
+      /* textos dentro del SVG del escenario */
+      .micro-text { fill: rgba(206,224,244,0.55); font-family: var(--mono); font-size: 8px; letter-spacing: 0.02em; }
+      .side-brand { fill: rgba(235,246,255,0.92); font-family: var(--display); font-size: 10.5px; font-weight: 650; }
+      .side-item text { fill: rgba(214,232,248,0.9); font-family: var(--sans); font-size: 8.5px; }
+      .side-item.on rect { fill: rgba(31,163,232,0.18); stroke: rgba(122,190,245,0.35); stroke-width: 0.7; }
+      .side-link { fill: rgba(178,198,220,0.62); font-family: var(--sans); font-size: 8.5px; }
+      .side-label { fill: rgba(150,170,192,0.5); font-family: var(--sans); font-size: 7px; letter-spacing: 0.14em; text-transform: uppercase; }
+      .side-drive { fill: rgba(206,232,255,0.85); font-family: var(--sans); font-size: 8px; }
+      .side-badge { fill: rgba(122,190,245,0.65); font-family: var(--mono); font-size: 6.4px; }
+      .crumb { fill: rgba(160,182,205,0.62); font-family: var(--sans); font-size: 8px; }
+      .crumb-now { fill: rgba(226,240,255,0.9); }
+      .view-title { fill: rgba(240,248,255,0.96); font-family: var(--display); font-size: 13px; font-weight: 650; }
+      .view-sub { fill: rgba(150,172,196,0.6); font-family: var(--sans); font-size: 7.6px; }
+      .file-row text { fill: rgba(220,238,250,0.9); font-family: var(--sans); font-size: 8.2px; }
+      .row-meta { fill: rgba(150,172,196,0.55); font-family: var(--sans); font-size: 7.4px; }
+      .share-url { fill: rgba(206,236,255,0.78); font-family: var(--mono); font-size: 7.6px; }
+      .share-copy { fill: rgba(226,240,255,0.8); font-family: var(--sans); font-size: 7.2px; }
+
+      /* dibujos de las tarjetas */
+      .art-stroke {
+        fill: none;
+        stroke: rgba(160, 210, 255, 0.55);
+        stroke-width: 1.3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+
+      .art-label { fill: rgba(150, 178, 205, 0.66); font-family: var(--sans); font-size: 7.4px; letter-spacing: 0.16em; }
+      .art-text { fill: rgba(214, 234, 250, 0.88); font-family: var(--sans); font-size: 9px; }
+      .art-mono { fill: rgba(216, 243, 255, 0.9); font-family: var(--mono); font-size: 10.5px; }
+
+      .art-fill {
+        fill: rgba(31, 163, 232, 0.18);
+      }
+
+      .art-fill-2 {
+        fill: rgba(127, 211, 255, 0.2);
+      }
+
+      .art-ink {
+        fill: rgba(255, 255, 255, 0.1);
+      }
+
+      .art-dash {
+        fill: none;
+        stroke: rgba(127, 211, 255, 0.55);
+        stroke-width: 1.2;
+        stroke-dasharray: 4 6;
+      }
+
+      .feature.in .art-draw {
+        stroke-dasharray: 260;
+        stroke-dashoffset: 260;
+        animation: draw 1.5s var(--ease-out) 0.15s forwards;
+      }
+
+      @keyframes draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      /* ================================================================= pasos */
+      .steps {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(18px, 3vw, 40px);
+        margin-top: 34px;
+      }
+
+      /* La línea azul recorre los tres pasos a medida que se hace scroll. */
+      .steps-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -1px;
+        height: 2px;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .steps-line svg {
+        display: block;
+        width: 100%;
+        height: 2px;
+      }
+
+      .steps-line path {
+        fill: none;
+        stroke: var(--blue);
+        stroke-width: 2;
+        stroke-dasharray: 1000;
+        stroke-dashoffset: 1000;
+        transition: stroke-dashoffset 0.12s linear;
+      }
+
+      .step {
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+
+      .step-num {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        letter-spacing: 0.16em;
+        color: var(--blue);
+      }
+
+      .step h3 {
+        margin: 10px 0 6px;
+        font-size: 1rem;
+        font-weight: 640;
+        letter-spacing: -0.01em;
+      }
+
+      .step p {
+        font-size: 0.9rem;
+        color: var(--ink-2);
+      }
+
+      .step code {
+        font-family: var(--mono);
+        font-size: 0.86em;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.07);
+        color: var(--ink);
+      }
+
       /* ============================================================== secciones */
       section.block {
         position: relative;
@@ -727,34 +1020,57 @@
       .specs {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: clamp(26px, 3.4vw, 46px) clamp(28px, 5vw, 72px);
-        margin-top: clamp(26px, 3.4vw, 40px);
+        gap: 18px;
+        margin-top: clamp(26px, 3.4vw, 38px);
+      }
+
+      .spec-row {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 4px;
+        padding: 24px 26px 26px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: linear-gradient(180deg, rgba(122, 178, 235, 0.06), rgba(122, 178, 235, 0.015));
+        transition:
+          border-color 0.25s ease,
+          transform 0.35s var(--ease);
+      }
+
+      .spec-row:hover {
+        border-color: var(--line-2);
+        transform: translateY(-3px);
+      }
+
+      .feature-art {
+        display: block;
+        width: 100%;
+        max-width: 320px;
+        height: 116px;
+        margin-inline: auto;
+      }
+
+      .feature-art svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
       }
 
       .spec-row h3 {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        font-size: 0.98rem;
+        margin-top: 10px;
+        font-size: 1rem;
         font-weight: 640;
         letter-spacing: -0.012em;
       }
 
-      .spec-row h3::before {
-        content: "";
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--blue);
-        flex: none;
-        transform: translateY(-2px);
-      }
-
       .spec-row p {
-        margin-top: 8px;
+        margin-top: 4px;
         font-size: 0.9rem;
         color: var(--ink-2);
-        max-width: 52ch;
+        max-width: 44ch;
       }
 
       .spec-row code,
@@ -768,37 +1084,6 @@
       }
 
       /* pasos */
-      .steps {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: clamp(18px, 3vw, 40px);
-        margin-top: 34px;
-      }
-
-      .step {
-        padding-top: 16px;
-        border-top: 1px solid var(--line);
-      }
-
-      .step-num {
-        font-family: var(--mono);
-        font-size: 0.72rem;
-        letter-spacing: 0.16em;
-        color: var(--blue);
-      }
-
-      .step h3 {
-        margin: 10px 0 6px;
-        font-size: 1rem;
-        font-weight: 640;
-        letter-spacing: -0.01em;
-      }
-
-      .step p {
-        font-size: 0.9rem;
-        color: var(--ink-2);
-      }
-
       /* terminal */
       .terminal {
         margin-top: 40px;
@@ -1314,6 +1599,208 @@
         </div>
       </section>
 
+
+      <!-- =========================================== cómo se conecta (escena) -->
+      <section class="block" id="conexion" aria-labelledby="map-title">
+        <div class="wrap">
+          <p class="eyebrow fx">Cómo se conecta</p>
+          <h2 id="map-title" class="fx">Tu equipo en el centro. Nada en medio.</h2>
+          <p class="lead fx" style="margin-top: 14px">
+            El panel vive en tu PC. El móvil, la tele y el portátil entran a él por tu red local o
+            por tu dominio: no hay servidores de nadie más en el camino.
+          </p>
+          <div class="stage" aria-hidden="true" data-stage>
+            <div class="stage-glow"></div>
+            <svg class="scene" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <linearGradient id="barGrad" x1="0" x2="1">
+                  <stop offset="0" stop-color="#1fa3e8" />
+                  <stop offset="1" stop-color="#7fd3ff" />
+                </linearGradient>
+                <linearGradient id="panelEdge" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#ffffff" stop-opacity="0.26" />
+                  <stop offset="1" stop-color="#ffffff" stop-opacity="0.03" />
+                </linearGradient>
+                <linearGradient id="screenGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#1fa3e8" stop-opacity="0.2" />
+                  <stop offset="1" stop-color="#7fd3ff" stop-opacity="0.06" />
+                </linearGradient>
+                <radialGradient id="panelLight" cx="0.5" cy="0" r="0.9">
+                  <stop offset="0" stop-color="#1fa3e8" stop-opacity="0.22" />
+                  <stop offset="1" stop-color="#1fa3e8" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+
+              <!-- cables invisibles: de tu equipo a tus dispositivos -->
+              <g class="paths" data-depth="0.35">
+                <path class="p-phone" d="M349 180C320 174 304 172 288 172" />
+                <path class="p-tv" d="M851 142c34-6 60-8 89-10" />
+                <path class="p-laptop" d="M430 356c-44-14-70-20-96-16" />
+                
+                <circle class="packet" r="2.8">
+                  <animateMotion dur="7s" repeatCount="indefinite" path="M349 180C320 174 304 172 288 172" />
+                </circle>
+                <circle class="packet" r="2.6">
+                  <animateMotion dur="9s" repeatCount="indefinite" path="M851 142c34-6 60-8 89-10" />
+                </circle>
+                <circle class="packet" r="2.4">
+                  <animateMotion dur="8s" repeatCount="indefinite" path="M430 356c-44-14-70-20-96-16" />
+                </circle>
+              </g>
+
+              <!-- móvil (izquierda) -->
+              <g class="device device-phone" data-depth="0.85">
+                <g transform="translate(206 96)">
+                  <g class="float-a">
+                    <rect x="0" y="0" width="82" height="156" rx="18" class="device-body" />
+                    <rect x="7" y="9" width="68" height="138" rx="13" class="device-screen" />
+                    <rect x="16" y="22" width="38" height="5.5" rx="2.75" fill="rgba(255,255,255,0.28)" />
+                    <rect x="16" y="36" width="50" height="5.5" rx="2.75" fill="rgba(255,255,255,0.14)" />
+                    <rect x="16" y="50" width="30" height="5.5" rx="2.75" fill="rgba(255,255,255,0.1)" />
+                    <rect x="16" y="68" width="50" height="30" rx="7" fill="rgba(127,211,255,0.22)" stroke="rgba(127,211,255,0.42)" stroke-width="0.9" />
+                    <circle cx="28" cy="83" r="4" fill="rgba(127,211,255,0.75)" />
+                    <rect x="36" y="80" width="22" height="5" rx="2.5" fill="rgba(214,242,255,0.65)" />
+                    <rect x="16" y="106" width="50" height="5.5" rx="2.75" fill="rgba(255,255,255,0.12)" />
+                    <rect x="16" y="120" width="38" height="5.5" rx="2.75" fill="rgba(255,255,255,0.09)" />
+                    <rect x="33" y="152" width="16" height="2.4" rx="1.2" fill="rgba(255,255,255,0.24)" />
+                  </g>
+                </g>
+              </g>
+
+              <!-- televisor (derecha) -->
+              <g class="device device-tv" data-depth="1.05">
+                <g transform="translate(940 96)">
+                  <g class="float-b">
+                    <rect x="0" y="0" width="150" height="94" rx="9" class="device-body" />
+                    <rect x="7" y="7" width="136" height="80" rx="5" fill="url(#screenGrad)" stroke="rgba(255,255,255,0.08)" stroke-width="0.8" />
+                    <rect x="20" y="20" width="54" height="7" rx="3.5" fill="rgba(255,255,255,0.26)" />
+                    <rect x="20" y="36" width="84" height="7" rx="3.5" fill="rgba(255,255,255,0.14)" />
+                    <rect x="20" y="52" width="40" height="7" rx="3.5" fill="rgba(255,255,255,0.1)" />
+                    <rect x="20" y="66" width="64" height="12" rx="6" fill="rgba(31,163,232,0.22)" stroke="rgba(122,190,245,0.4)" stroke-width="0.8" />
+                    <path d="M66 94h18l5 12H61l5-12Z" class="device-body" />
+                  </g>
+                </g>
+              </g>
+
+              <!-- portátil (abajo a la izquierda) -->
+              <g class="device device-laptop" data-depth="1.15">
+                <g transform="translate(188 288)">
+                  <g class="float-c">
+                    <rect x="0" y="0" width="128" height="80" rx="7" class="device-body" />
+                    <rect x="7" y="7" width="114" height="66" rx="4" class="device-screen" />
+                    <rect x="16" y="17" width="38" height="5" rx="2.5" fill="rgba(255,255,255,0.22)" />
+                    <rect x="16" y="29" width="72" height="5" rx="2.5" fill="rgba(255,255,255,0.12)" />
+                    <rect x="16" y="41" width="50" height="5" rx="2.5" fill="rgba(255,255,255,0.09)" />
+                    <rect x="16" y="55" width="30" height="10" rx="5" fill="rgba(127,211,255,0.2)" stroke="rgba(127,211,255,0.36)" stroke-width="0.8" />
+                    <path d="M-12 80h152l7 9H-19l7-9Z" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+                  </g>
+                </g>
+              </g>
+
+              <!-- el panel de MyCloud (protagonista) -->
+              <g data-depth="1.55">
+                <ellipse cx="600" cy="196" rx="300" ry="150" fill="url(#panelLight)" opacity="0.55" />
+                <ellipse class="panel-shadow" cx="600" cy="356" rx="222" ry="16" />
+                <g transform="translate(600 210) scale(1.26) translate(-600 -200)">
+                  <g transform="translate(404 58)">
+                  <rect x="0" y="0" width="392" height="284" rx="16" fill="url(#panelEdge)" opacity="0.55" />
+                  <rect x="1.3" y="1.3" width="389.4" height="281.4" rx="15" fill="#0f1723" />
+                  <path d="M16 1.3h360a14.7 14.7 0 0 1 14.7 14.7v18H1.3V16A14.7 14.7 0 0 1 16 1.3Z" fill="rgba(170,208,250,0.08)" />
+                  <circle cx="20" cy="18" r="3.2" fill="rgba(178,214,250,0.5)" />
+                  <circle cx="31" cy="18" r="3.2" fill="rgba(178,214,250,0.36)" />
+                  <circle cx="42" cy="18" r="3.2" fill="rgba(178,214,250,0.24)" />
+                  <g>
+                    <rect x="146" y="11" width="100" height="14" rx="7" fill="rgba(160,200,245,0.1)" />
+                    <text x="196" y="21" text-anchor="middle" class="micro-text">127.0.0.1:8090</text>
+                  </g>
+
+                  <!-- barra lateral -->
+                  <rect x="1.3" y="35" width="104" height="247" fill="rgba(150,195,240,0.045)" />
+                  <text x="14" y="54" class="side-brand">MyCloud</text>
+                  <g class="side-item on">
+                    <rect x="8" y="63" width="90" height="20" rx="6" />
+                    <text x="20" y="77">Archivos</text>
+                  </g>
+                  <text x="20" y="99" class="side-link">Compartidos</text>
+                  <text x="20" y="118" class="side-link">Administración</text>
+                  <text x="14" y="145" class="side-label">Unidades</text>
+                  <g>
+                    <rect x="10" y="153" width="86" height="20" rx="6" fill="rgba(31,163,232,0.14)" stroke="rgba(122,190,245,0.4)" stroke-width="0.8" />
+                    <circle cx="20" cy="163" r="3.4" fill="rgba(122,190,245,0.9)" />
+                    <text x="28" y="167" class="side-drive">Disco E:</text>
+                    <text x="78" y="167" class="side-badge">EXT</text>
+                  </g>
+                  <g>
+                    <rect x="10" y="177" width="86" height="20" rx="6" fill="rgba(160,200,245,0.055)" />
+                    <circle cx="20" cy="187" r="3.4" fill="rgba(255,255,255,0.35)" />
+                    <text x="28" y="191" class="side-drive">Google Drive</text>
+                  </g>
+
+                  <!-- migas y título -->
+                  <text x="118" y="56" class="crumb">E: / Media / <tspan class="crumb-now">Fotos</tspan></text>
+                  <text x="118" y="76" class="view-title">Fotos</text>
+                  <text x="158" y="76" class="view-sub">28 elementos · 3,4 GB</text>
+
+                  <!-- filas -->
+                  <g class="file-row">
+                    <rect x="118" y="88" width="256" height="24" rx="7" fill="rgba(160,200,245,0.1)" />
+                    <rect x="126" y="94" width="12" height="12" rx="3" fill="rgba(122,190,245,0.55)" />
+                    <text x="146" y="104">Viajes 2026</text>
+                    <text x="344" y="104" class="row-meta">Carpeta</text>
+                  </g>
+                  <g class="file-row">
+                    <rect x="118" y="116" width="256" height="24" rx="7" fill="rgba(160,200,245,0.055)" />
+                    <rect x="126" y="122" width="12" height="12" rx="3" fill="rgba(122,190,245,0.4)" />
+                    <text x="146" y="132">Familia</text>
+                    <text x="344" y="132" class="row-meta">Carpeta</text>
+                  </g>
+                  <g class="file-row">
+                    <rect x="118" y="144" width="256" height="24" rx="7" fill="rgba(160,200,245,0.055)" />
+                    <rect x="126" y="150" width="12" height="12" rx="3" fill="rgba(127,211,255,0.45)" />
+                    <text x="146" y="160">portada.jpg</text>
+                    <text x="344" y="160" class="row-meta">4,8 MB</text>
+                  </g>
+                  <g class="file-row">
+                    <rect x="118" y="172" width="256" height="24" rx="7" fill="rgba(160,200,245,0.055)" />
+                    <rect x="126" y="178" width="12" height="12" rx="3" fill="rgba(255,255,255,0.22)" />
+                    <text x="146" y="188">notas.md</text>
+                    <text x="344" y="188" class="row-meta">12 KB</text>
+                  </g>
+
+                  <!-- almacenamiento -->
+                  <rect x="118" y="210" width="180" height="6" rx="3" fill="rgba(255,255,255,0.1)" />
+                  <rect x="118" y="210" width="180" height="6" rx="3" class="bar-fill" />
+                  <text x="306" y="216" class="row-meta">2,1 TB libres</text>
+
+                  <!-- enlace compartido -->
+                  <g>
+                    <rect x="118" y="230" width="256" height="30" rx="9" fill="rgba(31,163,232,0.1)" stroke="rgba(122,190,245,0.34)" stroke-width="0.9" />
+                    <circle cx="134" cy="245" r="5" fill="rgba(127,211,255,0.6)" />
+                    <text x="146" y="249" class="share-url">…/s/9f2c1e</text>
+                    <rect x="300" y="237" width="62" height="16" rx="6" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.18)" stroke-width="0.8" />
+                    <text x="331" y="248" text-anchor="middle" class="share-copy">Copiar</text>
+                  </g>
+                    <rect x="1.3" y="35.6" width="389.4" height="247" rx="0" fill="url(#panelLight)" opacity="0.5" />
+                  </g>
+                </g>
+              </g>
+
+              <!-- dominio -->
+              <g data-depth="1.25">
+                <g transform="translate(478 0)">
+                  <g class="float-c">
+                    <rect x="0" y="0" width="244" height="30" rx="15" class="domain-pill" />
+                    <circle cx="18" cy="15" r="4.2" fill="rgba(127,211,255,0.9)" />
+                    <text x="30" y="19" class="domain-text">tu-dominio.com</text>
+                    <path d="M222 11.4v3a2.7 2.7 0 0 1-2.7 2.7h-5.4a2.7 2.7 0 0 1-2.7-2.7v-3M216.6 11.4v-2.2a2.4 2.4 0 0 1 4.8 0v2.2" fill="none" stroke="rgba(127,211,255,0.8)" stroke-width="1.15" stroke-linecap="round" />
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
       <!-- ========================================================= declaración -->
       <section class="block statement" aria-labelledby="statement-title">
         <div class="wrap grid">
@@ -1335,32 +1822,93 @@
           <h2 id="specs-title" class="fx">Cuatro cosas, bien hechas.</h2>
           <div class="specs">
             <div class="spec-row fx">
+              <span class="feature-art" aria-hidden="true">
+                <svg viewBox="0 0 360 108">
+                  <circle cx="62" cy="46" r="21" class="art-stroke art-draw" />
+                  <path d="M28 88c0-12 15-20 34-20s34 8 34 20" class="art-stroke" />
+                  <circle cx="150" cy="54" r="17" class="art-stroke" opacity="0.75" />
+                  <path d="M124 88c0-10 12-17 26-17s26 7 26 17" class="art-stroke" opacity="0.75" />
+                  <path class="art-dash" d="M196 46h26" />
+                  <circle cx="226" cy="46" r="2.6" fill="rgba(127,211,255,0.95)" />
+                  <rect x="238" y="30" width="112" height="22" rx="11" class="art-fill" stroke="rgba(122,190,245,0.5)" stroke-width="1.1" />
+                  <text x="294" y="45" text-anchor="middle" class="art-text">admin</text>
+                  <rect x="238" y="60" width="112" height="22" rx="11" class="art-fill-2" stroke="rgba(127,211,255,0.45)" stroke-width="1.1" />
+                  <text x="294" y="75" text-anchor="middle" class="art-text">invitado</text>
+                </svg>
+              </span>
               <h3>Usuarios y roles</h3>
-              <p>
-                Administrador, moderador e invitado. Cuentas fijas o temporales con caducidad y
-                sesiones firmadas que se cierran solas.
-              </p>
+              <p>Administrador, moderador e invitado. Cuentas fijas o temporales con caducidad y sesiones que se cierran solas.</p>
             </div>
             <div class="spec-row fx">
+              <span class="feature-art" aria-hidden="true">
+                <svg viewBox="0 0 360 108">
+                  <rect x="0" y="16" width="150" height="76" rx="12" class="art-fill" stroke="rgba(122,190,245,0.45)" stroke-width="1.2" />
+                  <text x="16" y="36" class="art-label">UNIDADES</text>
+                  <g>
+                    <rect x="12" y="44" width="90" height="18" rx="6" fill="rgba(31,163,232,0.2)" stroke="rgba(122,190,245,0.45)" stroke-width="0.9" />
+                    <circle cx="22" cy="53" r="3" fill="rgba(122,190,245,0.95)" />
+                    <text x="30" y="56.5" class="art-text">Disco E:</text>
+                  </g>
+                  <g>
+                    <rect x="12" y="66" width="90" height="18" rx="6" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />
+                    <circle cx="22" cy="75" r="3" fill="rgba(255,255,255,0.45)" />
+                    <text x="30" y="78.5" class="art-text">Google Drive</text>
+                  </g>
+                  <path class="art-dash" d="M150 54h34" />
+                  <circle cx="184" cy="54" r="2.6" fill="rgba(127,211,255,0.95)" />
+                  <rect x="192" y="22" width="168" height="64" rx="11" class="art-fill-2" stroke="rgba(127,211,255,0.5)" stroke-width="1.2" />
+                  <text x="206" y="42" class="art-label">MEDIA / FOTOS</text>
+                  <rect x="206" y="50" width="70" height="7" rx="3.5" fill="rgba(220,245,255,0.72)" />
+                  <rect x="206" y="62" width="104" height="7" rx="3.5" fill="rgba(220,245,255,0.4)" />
+                  <rect x="206" y="74" width="52" height="7" rx="3.5" fill="rgba(220,245,255,0.28)" />
+                </svg>
+              </span>
               <h3>Discos reales</h3>
-              <p>
-                Detecta las unidades del equipo y trabaja sobre ellas sin copiar nada. La unidad
-                donde está Windows nunca se expone.
-              </p>
+              <p>Detecta las unidades del equipo y trabaja sobre ellas sin copiar nada. La unidad donde está Windows nunca se expone.</p>
             </div>
             <div class="spec-row fx">
+              <span class="feature-art" aria-hidden="true">
+                <svg viewBox="0 0 360 108">
+                  <rect x="0" y="26" width="214" height="44" rx="11" class="art-fill" stroke="rgba(122,190,245,0.5)" stroke-width="1.2" />
+                  <circle cx="22" cy="48" r="7" fill="rgba(127,211,255,0.65)" />
+                  <text x="38" y="52" class="art-text">Compartido</text>
+                  <g transform="translate(180 34)">
+                    <rect width="22" height="28" rx="6" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.24)" stroke-width="0.9" />
+                    <path d="M6.5 12V9.4a4.5 4.5 0 0 1 9 0V12" fill="none" stroke="rgba(214,242,255,0.8)" stroke-width="1.1" />
+                    <rect x="5" y="12" width="12" height="9" rx="2.4" fill="rgba(214,242,255,0.8)" />
+                  </g>
+                  <path class="art-dash" d="M214 48h30" />
+                  <circle cx="244" cy="48" r="2.6" fill="rgba(127,211,255,0.95)" />
+                  <rect x="252" y="24" width="108" height="48" rx="11" class="art-fill-2" stroke="rgba(127,211,255,0.5)" stroke-width="1.2" />
+                  <text x="266" y="43" class="art-label">ENLACE</text>
+                  <text x="266" y="61" class="art-mono">/s/9f2c1e</text>
+                  <path class="art-dash" d="M107 70v14" />
+                  <rect x="43" y="84" width="128" height="21" rx="10.5" class="art-fill-2" stroke="rgba(127,211,255,0.45)" stroke-width="1.1" />
+                  <text x="107" y="98" text-anchor="middle" class="art-text">caduca en 7 días</text>
+                </svg>
+              </span>
               <h3>Enlaces con control</h3>
-              <p>
-                Contraseña opcional, caducidad y límite de descargas. Revoca un enlace cuando
-                quieras y deja de servir al instante.
-              </p>
+              <p>Contraseña opcional, caducidad y límite de descargas. Revoca un enlace cuando quieras y deja de servir al instante.</p>
             </div>
             <div class="spec-row fx">
+              <span class="feature-art" aria-hidden="true">
+                <svg viewBox="0 0 360 108">
+                  <circle cx="62" cy="54" r="38" class="art-fill" stroke="rgba(122,190,245,0.5)" stroke-width="1.2" />
+                  <ellipse cx="62" cy="54" rx="38" ry="15" fill="none" stroke="rgba(122,190,245,0.4)" stroke-width="1.1" />
+                  <path d="M62 16c11 10 11 66 0 76M62 16c-11 10-11 66 0 76" fill="none" stroke="rgba(122,190,245,0.32)" stroke-width="1.1" />
+                  <path class="art-dash" d="M100 54h34" />
+                  <circle cx="134" cy="54" r="2.6" fill="rgba(127,211,255,0.95)" />
+                  <rect x="142" y="30" width="196" height="48" rx="24" class="art-fill-2" stroke="rgba(127,211,255,0.55)" stroke-width="1.2" />
+                  <circle cx="166" cy="54" r="4.4" fill="rgba(127,211,255,0.9)" />
+                  <text x="180" y="58.5" class="art-mono">tu-dominio.com</text>
+                  <g transform="translate(300 43)">
+                    <path d="M6 11V8.6a5 5 0 0 1 10 0V11" fill="none" stroke="rgba(127,211,255,0.85)" stroke-width="1.2" />
+                    <rect y="11" width="16" height="10" rx="2.6" fill="rgba(127,211,255,0.8)" />
+                  </g>
+                </svg>
+              </span>
               <h3>Tu dominio</h3>
-              <p>
-                Túnel rápido de Cloudflare sin cuenta para probar, o tu subdominio con HTTPS fijo.
-                <code>cloudflared</code> viaja dentro del instalador.
-              </p>
+              <p>Túnel rápido de Cloudflare sin cuenta para probar, o tu subdominio con HTTPS fijo. <code>cloudflared</code> viaja dentro del instalador.</p>
             </div>
           </div>
         </div>
@@ -1371,7 +1919,10 @@
         <div class="wrap">
           <h2 id="install-title" class="fx">Tres pasos, sin dependencias en Windows.</h2>
 
-          <div class="steps">
+          <div class="steps" data-steps>
+            <div class="steps-line" aria-hidden="true">
+              <svg viewBox="0 0 1000 2" preserveAspectRatio="none"><path d="M0 1h1000" data-steps-path /></svg>
+            </div>
             <div class="step fx">
               <span class="step-num">01</span>
               <h3>Descarga y ejecuta</h3>
