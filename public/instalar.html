@@ -6,10 +6,10 @@
     <title>MyCloud — tu nube privada, en tu ordenador</title>
     <meta
       name="description"
-      content="MyCloud convierte tu PC en un panel de archivos con usuarios, enlaces con contraseña y tu propio dominio. Instalador para Windows y paquete para Linux y macOS."
+      content="MyCloud convierte tu PC en un panel de archivos con usuarios y roles, enlaces con contraseña y tu propio dominio. Instalador para Windows y paquete para Linux y macOS."
     />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#070b12" />
+    <meta name="theme-color" content="#05080d" />
     <link rel="canonical" href="https://mycloud.profilebio.me/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="MyCloud" />
@@ -23,38 +23,28 @@
     <meta name="twitter:card" content="summary" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1119'/%3E%3Cpath d='M9 22a4.6 4.6 0 0 1-.6-9.2A6.2 6.2 0 0 1 21 12.4 4.5 4.5 0 0 1 20.5 22H9Z' fill='%234b9fff'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231fa3e8'/%3E%3Cpath d='M9 22a4.6 4.6 0 0 1-.6-9.2A6.2 6.2 0 0 1 21 12.4 4.5 4.5 0 0 1 20.5 22H9Z' fill='%23fff'/%3E%3C/svg%3E"
     />
     <style>
       /* ================================================================ base */
       :root {
-        /* Azules del logo: #1fa3e8 → #0a6ec4, sobre un azul muy oscuro. */
-        --bg: #070b12;
-        --bg-2: #0a1220;
-        --ink: #f0f6fd;
-        --ink-soft: #c6d4e6;
-        --muted: #9aaec5;
-        --line: rgba(122, 178, 235, 0.14);
-        --line-2: rgba(122, 190, 245, 0.28);
-        --glass: rgba(120, 180, 240, 0.05);
-        --glass-2: rgba(120, 190, 245, 0.09);
-        --brand-1: #1fa3e8;
-        --brand-2: #0a6ec4;
-        --brand-3: #7fd3ff;
-        --accent: #2fa8f5;
-        --accent-2: #7fd3ff;
-        --accent-ink: #05121f;
+        --bg: #05080d;
+        --bg-elev: #090e15;
+        --ink: #f3f7fc;
+        --ink-2: #c4d0de;
+        --muted: #8290a3;
+        --line: rgba(255, 255, 255, 0.09);
+        --line-2: rgba(255, 255, 255, 0.16);
+        --blue: #1fa3e8;
+        --blue-ink: #0a6ec4;
+        --blue-soft: rgba(31, 163, 232, 0.12);
         --sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
         --display: "Segoe UI Variable Display", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-        --mono: "Cascadia Code", ui-monospace, "SF Mono", "JetBrains Mono", Consolas, monospace;
-        --radius: 18px;
-        --radius-sm: 12px;
-        --wrap: 1180px;
-        --gutter: clamp(20px, 5vw, 56px);
-        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-        --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-        --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        --mono: "Cascadia Code", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        --wrap: 1200px;
+        --gutter: clamp(20px, 4.4vw, 48px);
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        --radius: 14px;
       }
 
       *,
@@ -73,14 +63,14 @@
         background: var(--bg);
         color: var(--ink);
         font-family: var(--sans);
-        font-size: 17px;
-        line-height: 1.6;
+        font-size: 16px;
+        line-height: 1.62;
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
         overflow-x: hidden;
       }
 
-      /* Textura de fondo: dos resplandores quietos y una retícula muy tenue. */
+      /* Una sola luz muy tenue arriba; nada de resplandores ni rejillas. */
       body::before {
         content: "";
         position: fixed;
@@ -88,24 +78,8 @@
         z-index: 0;
         pointer-events: none;
         background:
-          radial-gradient(920px 540px at 50% -12%, rgba(31, 163, 232, 0.24), transparent 70%),
-          radial-gradient(760px 440px at 82% 4%, rgba(10, 110, 196, 0.2), transparent 74%),
-          linear-gradient(180deg, #070b12 0%, #080e18 48%, #0a1220 100%);
-      }
-
-      body::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-        pointer-events: none;
-        opacity: 0.32;
-        background-image:
-          linear-gradient(to right, rgba(122, 178, 235, 0.06) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(122, 178, 235, 0.06) 1px, transparent 1px);
-        background-size: 88px 88px;
-        mask-image: radial-gradient(760px 520px at 50% 12%, #000 0%, transparent 78%);
-        -webkit-mask-image: radial-gradient(760px 520px at 50% 12%, #000 0%, transparent 78%);
+          radial-gradient(1100px 420px at 22% -18%, rgba(31, 163, 232, 0.14), transparent 72%),
+          linear-gradient(180deg, #05080d, #05080d 60%, #070b11);
       }
 
       a {
@@ -116,14 +90,21 @@
       h1,
       h2,
       h3,
-      p {
+      p,
+      dl,
+      dd,
+      dt {
         margin: 0;
       }
 
       :focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--blue);
         outline-offset: 3px;
-        border-radius: 6px;
+        border-radius: 4px;
+      }
+
+      [hidden] {
+        display: none !important;
       }
 
       .wrap {
@@ -135,771 +116,733 @@
         z-index: 1;
       }
 
-      [hidden] {
-        display: none !important;
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-        border: 0;
+      /* Rejilla editorial de 12 columnas: todo se alinea a ella. */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: clamp(16px, 2.4vw, 32px);
       }
 
       /* ================================================================ barra */
       .site-header {
         position: sticky;
         top: 0;
-        z-index: 40;
-        backdrop-filter: blur(14px) saturate(140%);
-        -webkit-backdrop-filter: blur(14px) saturate(140%);
-        background: linear-gradient(180deg, rgba(7, 11, 18, 0.92), rgba(7, 11, 18, 0.62));
-        border-bottom: 1px solid transparent;
-        transition: border-color 0.3s ease, background 0.3s ease;
-      }
-
-      .site-header.is-stuck {
-        border-bottom-color: var(--line);
-        background: rgba(7, 11, 18, 0.96);
+        z-index: 30;
+        background: rgba(5, 8, 13, 0.82);
+        backdrop-filter: blur(12px) saturate(120%);
+        -webkit-backdrop-filter: blur(12px) saturate(120%);
+        border-bottom: 1px solid var(--line);
       }
 
       .header-inner {
         display: flex;
         align-items: center;
-        justify-content: center;
-        height: 84px;
+        height: 64px;
       }
 
       .brand {
         display: inline-flex;
         align-items: center;
-        gap: 11px;
+        gap: 10px;
         font-family: var(--display);
-        font-size: 1.08rem;
-        font-weight: 680;
-        letter-spacing: -0.022em;
-        color: var(--ink);
+        font-size: 0.98rem;
+        font-weight: 650;
+        letter-spacing: -0.015em;
       }
 
       .brand-mark {
-        width: 34px;
-        height: 34px;
+        width: 26px;
+        height: 26px;
         display: grid;
         place-items: center;
-        border-radius: 10px;
-        background: linear-gradient(160deg, var(--brand-1), var(--brand-2));
-        border: 1px solid rgba(170, 220, 255, 0.42);
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.38),
-          0 10px 26px -14px rgba(31, 163, 232, 0.9);
+        border-radius: 7px;
+        background: linear-gradient(155deg, var(--blue), var(--blue-ink));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
       }
 
       .brand-mark svg {
-        width: 19px;
-        height: 19px;
-        color: #ffffff;
+        width: 15px;
+        height: 15px;
+        color: #fff;
       }
 
       .header-actions {
         display: flex;
         align-items: center;
-        gap: 10px;
-        margin-left: 14px;
+        gap: 8px;
+        margin-left: auto;
       }
 
       /* ================================================================ botones */
       .btn {
-        --btn-bg: transparent;
-        position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 9px;
-        height: 46px;
-        padding: 0 20px;
-        border-radius: 12px;
+        gap: 8px;
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 8px;
         border: 1px solid var(--line-2);
-        background: var(--btn-bg);
+        background: transparent;
         color: var(--ink);
         font-family: inherit;
-        font-size: 0.94rem;
-        font-weight: 640;
-        letter-spacing: -0.01em;
-        cursor: pointer;
-        overflow: hidden;
-        isolation: isolate;
+        font-size: 0.9rem;
+        font-weight: 600;
+        letter-spacing: -0.005em;
         white-space: nowrap;
+        cursor: pointer;
         transition:
-          transform 0.16s var(--ease-out),
-          border-color 0.2s ease,
-          background 0.2s ease,
-          box-shadow 0.25s ease,
-          color 0.2s ease;
-      }
-
-      .btn svg {
-        width: 18px;
-        height: 18px;
-        flex: none;
+          background 0.18s ease,
+          border-color 0.18s ease,
+          color 0.18s ease,
+          transform 0.12s var(--ease);
       }
 
       .btn:hover {
-        background: var(--glass-2);
+        background: rgba(255, 255, 255, 0.06);
         border-color: rgba(255, 255, 255, 0.24);
       }
 
       .btn:active {
-        transform: translateY(2px) scale(0.994);
+        transform: translateY(1px);
       }
 
+      .btn svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+
+      /* Primario claro: el mayor contraste de la página, como en los
+         productos que se toman en serio a sí mismos. */
       .btn-primary {
-        color: #ffffff;
-        border-color: rgba(170, 220, 255, 0.55);
-        background: linear-gradient(180deg, #1f9fe4, #0a5fae);
-        box-shadow:
-          0 1px 0 rgba(255, 255, 255, 0.32) inset,
-          0 14px 30px -14px rgba(31, 163, 232, 1),
-          0 0 0 1px rgba(31, 163, 232, 0.18);
+        background: #ffffff;
+        border-color: #ffffff;
+        color: #08121d;
       }
 
       .btn-primary:hover {
-        background: linear-gradient(180deg, #2ba2ea, #0b64b8);
-        box-shadow:
-          0 1px 0 rgba(255, 255, 255, 0.34) inset,
-          0 20px 42px -16px rgba(31, 163, 232, 1);
+        background: #eaf3fb;
+        border-color: #eaf3fb;
       }
 
-      /* La flecha se desliza al pulsar: respuesta del botón principal. */
-      .btn-primary svg {
-        transition: transform 0.24s var(--ease-out);
-      }
-
-      .btn-primary:hover svg {
-        transform: translateX(2px);
+      .btn-lg {
+        height: 46px;
+        padding: 0 20px;
+        font-size: 0.95rem;
+        border-radius: 9px;
       }
 
       .btn-sm {
-        height: 38px;
-        padding: 0 15px;
-        font-size: 0.86rem;
-        border-radius: 10px;
+        height: 32px;
+        padding: 0 11px;
+        font-size: 0.82rem;
+        border-radius: 7px;
       }
 
       .btn-ghost {
-        color: var(--muted);
-        border-color: rgba(122, 178, 235, 0.2);
+        border-color: var(--line);
+        color: var(--ink-2);
       }
 
-      .btn-ghost:hover {
-        color: var(--ink);
-        border-color: var(--line-2);
-      }
-
-      /* ================================================================ héroe */
+      /* ================================================================= héroe */
       .hero {
-        position: relative;
-        padding-top: clamp(20px, 3vw, 40px);
-        padding-bottom: clamp(18px, 2.4vw, 34px);
-        text-align: center;
-        isolation: isolate;
+        padding-top: clamp(48px, 6vw, 84px);
+        padding-bottom: clamp(40px, 5vw, 64px);
       }
 
-      .hero-copy {
-        position: relative;
-        z-index: 3;
-        max-width: 980px;
-        margin-inline: auto;
-      }
-
-      /* La última sección hace de cierre: un poco más de aire abajo. */
-      main > section:last-of-type {
-        padding-bottom: clamp(84px, 11vw, 150px);
-      }
-
-      h1 {
+      .hero h1 {
+        grid-column: 1 / span 8;
         font-family: var(--display);
-        font-size: clamp(2.3rem, 4.6vw, 4rem);
-        line-height: 1;
-        letter-spacing: -0.042em;
+        font-size: clamp(2.5rem, 4.9vw, 4.1rem);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
         font-weight: 700;
-        max-width: 19ch;
-        margin-inline: auto;
+        text-wrap: balance;
       }
 
-      h1 em {
-        font-family: var(--serif);
-        font-style: italic;
-        font-weight: 500;
-        font-size: 1.05em;
-        letter-spacing: -0.02em;
-        background: linear-gradient(96deg, #bfe6ff 0%, #5cb8f5 42%, #8fdcff 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
+      .hero h1 span {
+        display: block;
+        overflow: hidden;
+      }
+
+      .hero h1 span > span {
+        display: block;
+        transform: translateY(105%);
+        animation: rise 0.95s var(--ease) forwards;
+        animation-delay: var(--d, 0ms);
+      }
+
+      @keyframes rise {
+        to {
+          transform: none;
+        }
+      }
+
+      .hero h1 em {
+        font-style: normal;
+        color: var(--blue);
       }
 
       .hero-lead {
+        grid-column: 1 / span 6;
+        margin-top: 24px;
+        font-size: clamp(1rem, 1.15vw, 1.08rem);
+        line-height: 1.55;
+        color: var(--ink-2);
         max-width: 52ch;
-        margin: 16px auto 0;
-        font-size: clamp(0.98rem, 1.25vw, 1.08rem);
-        color: var(--ink-soft);
-        text-wrap: pretty;
       }
 
       .hero-cta {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
-        gap: 12px;
-        margin-top: 22px;
-      }
-
-      .hero-cta .btn {
-        height: 52px;
-        padding-inline: 24px;
-        font-size: 1rem;
+        gap: 10px;
+        margin-top: 30px;
+        grid-column: 1 / span 8;
       }
 
       .hero-note {
-        margin-top: 12px;
-        font-size: 0.83rem;
-        color: var(--muted);
-      }
-
-      .hero-note a {
-        color: var(--ink-soft);
-        text-decoration: underline;
-        text-decoration-color: rgba(255, 255, 255, 0.22);
-        text-underline-offset: 3px;
-        transition: color 0.2s ease, text-decoration-color 0.2s ease;
-      }
-
-      .hero-note a:hover {
-        color: var(--ink);
-        text-decoration-color: var(--accent);
-      }
-
-      .hero-meta {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 10px 22px;
-        margin-top: 16px;
+        grid-column: 1 / span 8;
+        margin-top: 14px;
         font-size: 0.82rem;
         color: var(--muted);
       }
 
-      .hero-meta span {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
+      .hero-note a {
+        color: var(--ink-2);
+        text-decoration: underline;
+        text-decoration-color: rgba(255, 255, 255, 0.24);
+        text-underline-offset: 3px;
       }
 
-      .hero-meta svg {
-        width: 14px;
-        height: 14px;
-        color: var(--accent-2);
+      .hero-note a:hover {
+        color: #fff;
+        text-decoration-color: var(--blue);
       }
 
-      .hero-meta--foot {
-        margin-top: clamp(18px, 2.4vw, 30px);
-        padding-top: 18px;
+      /* Ficha técnica a la derecha: da oficio y evita el vacío. */
+      .spec-sheet {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0;
+        margin-top: clamp(28px, 3.4vw, 42px);
         border-top: 1px solid var(--line);
-        max-width: 760px;
-        margin-inline: auto;
+        border-bottom: 1px solid var(--line);
       }
 
-      /* ============================================================ escenario */
-      .stage {
-        position: relative;
-        margin-top: clamp(10px, 1.4vw, 18px);
-        height: clamp(280px, 34vw, 430px);
-        z-index: 2;
+      .spec-sheet div {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 12px clamp(12px, 2vw, 22px) 13px;
+        border-left: 1px solid var(--line);
       }
 
-      .stage-glow {
-        position: absolute;
-        left: 50%;
-        top: 40%;
-        width: min(760px, 90%);
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-        background: radial-gradient(circle, rgba(31, 163, 232, 0.26), transparent 62%);
-        filter: blur(10px);
-        pointer-events: none;
+      .spec-sheet div:first-child {
+        border-left: 0;
+        padding-left: 0;
       }
 
-      .stage svg.scene {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
+      .spec-sheet dt {
+        font-family: var(--mono);
+        font-size: 0.64rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
       }
 
-      /* Capas: cada una recibe su propio desplazamiento con el ratón y el scroll. */
-      .layer {
-        transform-box: fill-box;
+      .spec-sheet dd {
+        font-size: 0.84rem;
+        color: var(--ink-2);
+      }
+
+      /* ============================================================ la app real */
+      .product {
+        margin-top: clamp(34px, 4vw, 56px);
+        grid-column: 1 / -1;
+        border: 1px solid var(--line-2);
+        border-radius: var(--radius);
+        background: var(--bg-elev);
+        box-shadow:
+          0 1px 0 rgba(255, 255, 255, 0.06) inset,
+          0 40px 80px -50px rgba(0, 0, 0, 1);
+        overflow: hidden;
         will-change: transform;
       }
 
-      .paths path {
-        fill: none;
-        stroke: rgba(122, 190, 245, 0.55);
-        stroke-width: 1.6;
-        stroke-dasharray: 5 9;
-        stroke-linecap: round;
-        animation: dash 9s linear infinite;
+      .product-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 38px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.02);
+        font-size: 0.74rem;
+        color: var(--muted);
       }
 
-      .paths path:nth-child(2) {
-        animation-duration: 11s;
+      .product-dots {
+        display: flex;
+        gap: 6px;
       }
 
-      .paths path:nth-child(3) {
-        animation-duration: 13s;
+      .product-dots i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.18);
       }
 
-      @keyframes dash {
-        to {
-          stroke-dashoffset: -140;
-        }
-      }
-
-      .packet {
-        fill: #bfe8ff;
-        filter: drop-shadow(0 0 6px rgba(143, 212, 255, 0.9));
-      }
-
-      .panel-shadow {
-        fill: rgba(0, 0, 0, 0.6);
-        filter: blur(20px);
-      }
-
-      .panel-body {
-        fill: #0f1723;
-        stroke: rgba(166, 208, 255, 0.42);
-        stroke-width: 1.4;
-      }
-
-      .panel-bar {
-        fill: rgba(255, 255, 255, 0.05);
-      }
-
-      .panel-line {
-        fill: rgba(255, 255, 255, 0.09);
-        rx: 3;
-      }
-
-      .panel-side {
-        fill: rgba(255, 255, 255, 0.04);
-      }
-
-      .panel-drive {
-        fill: rgba(31, 163, 232, 0.2);
-        stroke: rgba(122, 190, 245, 0.55);
-        stroke-width: 0.8;
-      }
-
-      .bar-track {
-        fill: rgba(255, 255, 255, 0.1);
-      }
-
-      .bar-fill {
-        fill: url(#barGrad);
-        transform-origin: left center;
-        transform: scaleX(0);
-      }
-
-      .is-ready .bar-fill {
-        animation: barFill 1.5s var(--ease-out) 0.5s forwards;
-      }
-
-      @keyframes barFill {
-        to {
-          transform: scaleX(1);
-        }
-      }
-
-      .device-body {
-        fill: rgba(15, 22, 32, 0.96);
-        stroke: rgba(178, 206, 236, 0.26);
-        stroke-width: 1.2;
-      }
-
-      .device-screen {
-        fill: rgba(31, 163, 232, 0.14);
-      }
-
-      .device-line {
-        fill: rgba(255, 255, 255, 0.16);
-      }
-
-      .domain-pill {
-        fill: rgba(127, 211, 255, 0.16);
-        stroke: rgba(127, 211, 255, 0.5);
-        stroke-width: 1;
-      }
-
-      .domain-text {
-        fill: #d8f3ff;
+      .product-url {
+        margin-inline: auto;
         font-family: var(--mono);
-        font-size: 11.5px;
-        letter-spacing: 0.02em;
+        font-size: 0.7rem;
+        color: var(--muted);
       }
 
-      .float-a {
-        animation: float 7s ease-in-out infinite;
+      .app {
+        display: grid;
+        grid-template-columns: 212px minmax(0, 1fr);
+        min-height: 328px;
+        font-size: 0.82rem;
       }
 
-      .float-b {
-        animation: float 9s ease-in-out -2s infinite;
+      .app-side {
+        border-right: 1px solid var(--line);
+        padding: 16px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        background: rgba(255, 255, 255, 0.012);
       }
 
-      .float-c {
-        animation: float 8s ease-in-out -4s infinite;
+      .app-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 8px 12px;
+        font-weight: 650;
+        font-size: 0.86rem;
       }
 
-      @keyframes float {
-        0%,
-        100% {
-          transform: translateY(0);
-        }
-        50% {
-          transform: translateY(-7px);
-        }
+      .app-brand i {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: linear-gradient(155deg, var(--blue), var(--blue-ink));
       }
 
+      .app-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
 
-      /* textos dentro del SVG del escenario */
-      .micro-text { fill: rgba(206,224,244,0.55); font-family: var(--mono); font-size: 8px; letter-spacing: 0.02em; }
-      .side-brand { fill: rgba(235,246,255,0.92); font-family: var(--display); font-size: 10.5px; font-weight: 650; }
-      .side-item text { fill: rgba(214,232,248,0.9); font-family: var(--sans); font-size: 8.5px; }
-      .side-item.on rect { fill: rgba(31,163,232,0.18); stroke: rgba(122,190,245,0.35); stroke-width: 0.7; }
-      .side-link { fill: rgba(178,198,220,0.62); font-family: var(--sans); font-size: 8.5px; }
-      .side-label { fill: rgba(150,170,192,0.5); font-family: var(--sans); font-size: 7px; letter-spacing: 0.14em; text-transform: uppercase; }
-      .side-drive { fill: rgba(206,232,255,0.85); font-family: var(--sans); font-size: 8px; }
-      .side-badge { fill: rgba(122,190,245,0.65); font-family: var(--mono); font-size: 6.4px; }
-      .crumb { fill: rgba(160,182,205,0.62); font-family: var(--sans); font-size: 8px; }
-      .crumb-now { fill: rgba(226,240,255,0.9); }
-      .view-title { fill: rgba(240,248,255,0.96); font-family: var(--display); font-size: 13px; font-weight: 650; }
-      .view-sub { fill: rgba(150,172,196,0.6); font-family: var(--sans); font-size: 7.6px; }
-      .file-row text { fill: rgba(220,238,250,0.9); font-family: var(--sans); font-size: 8.2px; }
-      .row-meta { fill: rgba(150,172,196,0.55); font-family: var(--sans); font-size: 7.4px; }
-      .share-url { fill: rgba(206,236,255,0.78); font-family: var(--mono); font-size: 7.6px; }
-      .share-copy { fill: rgba(226,240,255,0.8); font-family: var(--sans); font-size: 7.2px; }
+      .app-nav span {
+        padding: 6px 9px;
+        border-radius: 6px;
+        color: var(--muted);
+      }
 
-      /* ====================================================== secciones base */
+      .app-nav span.on {
+        background: var(--blue-soft);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px rgba(31, 163, 232, 0.35);
+      }
+
+      .app-label {
+        margin: 16px 9px 6px;
+        font-size: 0.66rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .app-drive {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 9px;
+        border-radius: 6px;
+        color: var(--ink-2);
+      }
+
+      .app-drive b {
+        font-weight: 600;
+      }
+
+      .app-drive i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--blue);
+        flex: none;
+      }
+
+      .app-drive em {
+        margin-left: auto;
+        font-style: normal;
+        font-family: var(--mono);
+        font-size: 0.62rem;
+        color: var(--muted);
+      }
+
+      .app-main {
+        display: flex;
+        flex-direction: column;
+        padding: 14px 18px 0;
+        min-width: 0;
+      }
+
+      .app-crumbs {
+        font-size: 0.74rem;
+        color: var(--muted);
+      }
+
+      .app-title {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 6px 0 12px;
+      }
+
+      .app-title strong {
+        font-size: 1.02rem;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+
+      .app-title span {
+        font-size: 0.74rem;
+        color: var(--muted);
+      }
+
+      /* fila de utilidades: la acción principal del panel */
+      .app-tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-bottom: 10px;
+      }
+
+      .app-search {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03);
+        font-size: 0.74rem;
+        color: var(--muted);
+      }
+
+      .app-search svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .app-upload {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(31, 163, 232, 0.45);
+        background: rgba(31, 163, 232, 0.16);
+        color: #bfe6ff;
+        font-size: 0.74rem;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+
+      .app-upload svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .app-table {
+        border-top: 1px solid var(--line);
+      }
+
+      .app-row {
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr) 96px;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 2px;
+        border-bottom: 1px solid var(--line);
+        color: var(--ink-2);
+      }
+
+      .app-row svg {
+        width: 15px;
+        height: 15px;
+        color: #4aa3dd;
+      }
+
+      .app-row svg.doc {
+        color: #8d9cad;
+      }
+
+      .app-row .sz {
+        text-align: right;
+        font-size: 0.74rem;
+        color: var(--muted);
+      }
+
+      .app-foot {
+        margin-top: auto;
+        padding: 14px 0 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .app-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      .app-bar span:first-child {
+        height: 5px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.1);
+        flex: 1;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .app-bar span:first-child::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--blue), #6cc6f5);
+        transform-origin: left;
+        transform: scaleX(var(--fill, 0.78));
+        transition: transform 0.25s linear;
+      }
+
+      .app-share {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border: 1px solid rgba(31, 163, 232, 0.3);
+        border-radius: 8px;
+        background: rgba(31, 163, 232, 0.07);
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        color: var(--ink-2);
+      }
+
+      .app-share i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #6cc6f5;
+      }
+
+      .app-share b {
+        margin-left: auto;
+        font-family: var(--sans);
+        font-weight: 600;
+        font-size: 0.7rem;
+        color: var(--ink);
+      }
+
+      /* ============================================================== secciones */
       section.block {
         position: relative;
-        padding-block: clamp(56px, 6.4vw, 98px);
+        padding-block: clamp(52px, 6vw, 84px);
         z-index: 1;
       }
 
-      .section-head {
-        max-width: 62ch;
-        margin: 0 auto clamp(30px, 4vw, 46px);
-        text-align: center;
+      /* Solo dos cortes a sangre en toda la página. */
+      #instalar,
+      #preguntas {
+        border-top: 1px solid var(--line);
       }
 
-      .section-lead {
-        margin-inline: auto;
-      }
-
-      .kicker {
-        display: inline-flex;
+      .eyebrow {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        gap: 9px;
-        margin-bottom: 16px;
-        font-size: 0.74rem;
-        font-weight: 650;
+        gap: 10px;
+        margin-bottom: 18px;
+        font-family: var(--mono);
+        font-size: 0.7rem;
         letter-spacing: 0.16em;
         text-transform: uppercase;
-        color: var(--accent-2);
+        color: var(--muted);
       }
 
-      .kicker::before {
+      .eyebrow::before {
         content: "";
-        width: 18px;
+        width: 14px;
         height: 1px;
-        background: currentColor;
-        opacity: 0.7;
+        background: var(--blue);
       }
 
       h2 {
         font-family: var(--display);
-        font-size: clamp(1.85rem, 3.4vw, 2.9rem);
-        line-height: 1.06;
-        letter-spacing: -0.032em;
+        font-size: clamp(1.6rem, 2.7vw, 2.35rem);
+        line-height: 1.34;
+        letter-spacing: -0.028em;
         font-weight: 680;
         text-wrap: balance;
       }
 
       h2 em {
-        font-family: var(--serif);
-        font-style: italic;
-        font-weight: 500;
-        font-size: 1.06em;
-        color: #bfe6ff;
+        font-style: normal;
+        color: var(--blue);
       }
 
-      .section-lead {
-        margin-top: 16px;
-        font-size: 1.02rem;
-        color: var(--muted);
-        max-width: 56ch;
-        text-wrap: pretty;
+      .lead {
+        font-size: 0.98rem;
+        line-height: 1.6;
+        color: var(--ink-2);
+        max-width: 54ch;
       }
 
-      /* =============================================================== tarjetas */
-      .feature-grid {
+      /* declaración: titular a la izquierda, texto a la derecha */
+      .statement h2 {
+        grid-column: 1 / span 6;
+      }
+
+      .statement .lead {
+        grid-column: 8 / span 5;
+        align-self: end;
+      }
+
+      /* lista de especificaciones: filas con hairline */
+      .specs {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr));
-        gap: 18px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(26px, 3.4vw, 46px) clamp(28px, 5vw, 72px);
+        margin-top: clamp(26px, 3.4vw, 40px);
       }
 
-      .feature {
-        position: relative;
+      .spec-row h3 {
         display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: 12px;
-        padding: 26px 24px 28px;
-        border-radius: var(--radius);
-        border: 1px solid var(--line);
-        background: linear-gradient(180deg, rgba(122, 178, 235, 0.075), rgba(122, 178, 235, 0.018));
-        transition:
-          transform 0.4s var(--ease-out),
-          border-color 0.3s ease,
-          background 0.3s ease;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 0.98rem;
+        font-weight: 640;
+        letter-spacing: -0.012em;
       }
 
-      .feature:hover {
-        transform: translateY(-4px);
-        border-color: var(--line-2);
-        background: linear-gradient(180deg, rgba(122, 178, 235, 0.11), rgba(122, 178, 235, 0.03));
+      .spec-row h3::before {
+        content: "";
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--blue);
+        flex: none;
+        transform: translateY(-2px);
       }
 
-
-      .art-label { fill: rgba(150,178,205,0.62); font-family: var(--sans); font-size: 7.4px; letter-spacing: 0.16em; }
-      .art-text { fill: rgba(214,234,250,0.85); font-family: var(--sans); font-size: 9px; }
-      .art-mono { fill: rgba(216,243,255,0.9); font-family: var(--mono); font-size: 10.5px; }
-
-      .feature h3 {
-        font-size: 1.06rem;
-        font-weight: 650;
-        letter-spacing: -0.015em;
+      .spec-row p {
+        margin-top: 8px;
+        font-size: 0.9rem;
+        color: var(--ink-2);
+        max-width: 52ch;
       }
 
-      .feature p {
-        max-width: 44ch;
-        margin-inline: auto;
-        font-size: 0.92rem;
-        color: var(--muted);
-        text-wrap: pretty;
+      .spec-row code,
+      .faq-list code {
+        font-family: var(--mono);
+        font-size: 0.86em;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.07);
+        color: var(--ink);
       }
 
-      .feature-art {
-        display: block;
-        width: 100%;
-        height: 116px;
-      }
-
-      .feature-art svg {
-        display: block;
-        width: 100%;
-        height: 100%;
-        max-width: 420px;
-        margin-inline: auto;
-        overflow: visible;
-      }
-
-      /* dibujos de las tarjetas */
-      .art-stroke {
-        fill: none;
-        stroke: rgba(160, 210, 255, 0.55);
-        stroke-width: 1.3;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-
-      .art-fill {
-        fill: rgba(31, 163, 232, 0.18);
-      }
-
-      .art-fill-2 {
-        fill: rgba(127, 211, 255, 0.2);
-      }
-
-      .art-ink {
-        fill: rgba(255, 255, 255, 0.1);
-      }
-
-      .art-dash {
-        fill: none;
-        stroke: rgba(127, 211, 255, 0.55);
-        stroke-width: 1.2;
-        stroke-dasharray: 4 6;
-      }
-
-      .feature.in .art-draw {
-        stroke-dasharray: 260;
-        stroke-dashoffset: 260;
-        animation: draw 1.5s var(--ease-out) 0.15s forwards;
-      }
-
-      @keyframes draw {
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-
-      /* ================================================================= pasos */
+      /* pasos */
       .steps {
-        position: relative;
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: clamp(18px, 3vw, 40px);
-        margin-top: 8px;
-      }
-
-      .steps-line {
-        position: absolute;
-        z-index: 0;
-        left: 0;
-        right: 0;
-        top: 33px;
-        height: 2px;
-        overflow: hidden;
-        pointer-events: none;
-      }
-
-      .steps-line svg {
-        width: 100%;
-        height: 2px;
-        display: block;
-      }
-
-      .steps-line path {
-        fill: none;
-        stroke: rgba(122,190,245,0.45);
-        stroke-width: 2;
-        stroke-dasharray: 1000;
-        stroke-dashoffset: 1000;
-        transition: stroke-dashoffset 0.2s linear;
+        margin-top: 34px;
       }
 
       .step {
-        position: relative;
-        z-index: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: 12px;
-        padding-top: 0;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
       }
 
       .step-num {
-        position: relative;
-        width: 66px;
-        height: 66px;
-        display: grid;
-        place-items: center;
-        border-radius: 20px;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        background: #0a1220;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.08),
-          0 10px 24px -14px rgba(31,163,232,0.55);
-        color: var(--accent);
         font-family: var(--mono);
-        font-size: 0.9rem;
-        letter-spacing: 0.06em;
-      }
-
-      .step-num svg {
-        width: 24px;
-        height: 24px;
+        font-size: 0.72rem;
+        letter-spacing: 0.16em;
+        color: var(--blue);
       }
 
       .step h3 {
-        font-size: 1.05rem;
-        font-weight: 650;
-        letter-spacing: -0.015em;
-        margin-top: 8px;
+        margin: 10px 0 6px;
+        font-size: 1rem;
+        font-weight: 640;
+        letter-spacing: -0.01em;
       }
 
       .step p {
-        font-size: 0.92rem;
-        color: var(--muted);
-        text-wrap: pretty;
+        font-size: 0.9rem;
+        color: var(--ink-2);
       }
 
-      .step code,
-      .section code {
-        font-family: var(--mono);
-        font-size: 0.86em;
-        padding: 1px 6px;
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.06);
+      /* terminal */
+      .terminal {
+        margin-top: 40px;
         border: 1px solid var(--line);
-        color: var(--ink-soft);
-      }
-
-      /* ============================================================= comandos */
-      .install-box {
-        max-width: 760px;
-        margin: 46px auto 0;
-        border-radius: var(--radius);
-        border: 1px solid var(--line);
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+        border-radius: 10px;
+        background: #070c13;
         overflow: hidden;
       }
 
-      .install-tabs {
+      .tabs {
         position: relative;
         display: flex;
-        gap: 4px;
-        padding: 8px;
+        gap: 2px;
+        padding: 6px;
         border-bottom: 1px solid var(--line);
       }
 
       .tab-pill {
         position: absolute;
-        top: 8px;
-        bottom: 8px;
-        left: 8px;
+        top: 6px;
+        bottom: 6px;
+        left: 6px;
         width: 0;
-        border-radius: 8px;
+        border-radius: 6px;
         background: rgba(255, 255, 255, 0.09);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
         transition:
-          transform 0.36s var(--ease-spring),
-          width 0.36s var(--ease-out);
+          transform 0.32s var(--ease),
+          width 0.32s var(--ease);
         pointer-events: none;
       }
 
       .install-tab {
         position: relative;
         z-index: 1;
-        padding: 7px 14px;
+        padding: 5px 12px;
         border: 0;
-        border-radius: 8px;
+        border-radius: 6px;
         background: transparent;
         color: var(--muted);
         font-family: inherit;
-        font-size: 0.85rem;
-        font-weight: 620;
+        font-size: 0.8rem;
+        font-weight: 600;
         cursor: pointer;
-        transition: color 0.22s ease;
+        transition: color 0.2s ease;
       }
 
       .install-tab[aria-selected="true"] {
@@ -910,7 +853,7 @@
         display: flex;
         align-items: stretch;
         gap: 8px;
-        padding: 12px;
+        padding: 10px;
       }
 
       .install-code {
@@ -918,20 +861,20 @@
         min-width: 0;
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 12px 14px;
-        border-radius: 10px;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 7px;
         border: 1px solid var(--line);
-        background: rgba(6, 12, 22, 0.72);
+        background: #04070b;
         font-family: var(--mono);
-        font-size: 0.78rem;
-        color: #cfe0f5;
+        font-size: 0.76rem;
+        color: #d5e3f2;
         overflow-x: auto;
         white-space: nowrap;
       }
 
       .install-code .prompt {
-        color: var(--accent-2);
+        color: var(--blue);
         user-select: none;
       }
 
@@ -939,213 +882,192 @@
         flex: none;
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        padding: 0 15px;
-        border-radius: 10px;
+        gap: 6px;
+        padding: 0 13px;
+        border-radius: 7px;
         border: 1px solid var(--line-2);
         background: rgba(255, 255, 255, 0.05);
         color: var(--ink);
         font-family: inherit;
-        font-size: 0.84rem;
-        font-weight: 620;
+        font-size: 0.8rem;
+        font-weight: 600;
         cursor: pointer;
         transition:
-          background 0.2s ease,
-          color 0.2s ease,
-          border-color 0.2s ease,
-          transform 0.16s var(--ease-out);
+          background 0.18s ease,
+          color 0.18s ease,
+          border-color 0.18s ease;
       }
 
       .copy-btn:hover {
         background: rgba(255, 255, 255, 0.1);
       }
 
-      .copy-btn:active {
-        transform: translateY(1px) scale(0.99);
-      }
-
       .copy-btn.done {
-        border-color: rgba(67, 209, 143, 0.55);
-        background: rgba(67, 209, 143, 0.14);
-        color: #9ff0c6;
+        background: rgba(31, 163, 232, 0.16);
+        border-color: rgba(31, 163, 232, 0.5);
+        color: #bfe6ff;
       }
 
       .copy-btn svg {
-        width: 15px;
-        height: 15px;
+        width: 14px;
+        height: 14px;
       }
 
-      /* ============================================================= seguridad */
-      .checks-grid {
+      /* cierre de la instalación: el botón y la confianza */
+      .install-cta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        margin-top: 28px;
+      }
+
+      .install-cta-note {
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      .install-trust {
+        margin-top: clamp(34px, 4vw, 52px);
+        padding-top: 22px;
+        border-top: 1px solid var(--line);
+      }
+
+      .install-trust-title {
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      /* seguridad: dos columnas sin marcos */
+      .checks {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
-        max-width: 900px;
-        margin: 34px auto 0;
+        gap: 14px clamp(24px, 4vw, 48px);
+        margin: 26px 0 0;
         padding: 0;
         list-style: none;
       }
 
-      .checks-grid li {
+      .checks li {
         display: flex;
-        gap: 12px;
-        align-items: flex-start;
-        padding: 16px 18px;
-        border-radius: var(--radius-sm);
-        border: 1px solid var(--line);
-        background: rgba(122, 178, 235, 0.05);
-        font-size: 0.92rem;
-        color: var(--ink-soft);
+        gap: 9px;
+        font-size: 0.88rem;
+        color: var(--ink-2);
       }
 
-      .checks-grid svg {
+      .checks svg {
         flex: none;
-        width: 18px;
-        height: 18px;
-        margin-top: 2px;
-        color: var(--accent-2);
+        width: 15px;
+        height: 15px;
+        margin-top: 4px;
+        color: var(--blue);
       }
 
       .checks b {
         color: var(--ink);
-        font-weight: 640;
+        font-weight: 620;
       }
 
-      /* ================================================================== faq */
-      .faq {
+      /* preguntas: pregunta a la izquierda, respuesta a la derecha */
+      .faq-list {
+        margin-top: 8px;
+        list-style: none;
+        padding: 0;
+      }
+
+      .faq-row {
         display: grid;
-        gap: 0;
-        max-width: 760px;
-        margin-inline: auto;
-      }
-
-      .faq details {
-        border: 0;
-        border-bottom: 1px solid var(--line);
-        background: none;
-        transition: border-color 0.25s ease;
-      }
-
-      .faq details:first-child {
+        grid-template-columns: 236px minmax(0, 1fr);
+        gap: clamp(16px, 3vw, 40px);
+        padding: 18px 0;
         border-top: 1px solid var(--line);
       }
 
-      .faq details[open] {
-        border-bottom-color: rgba(122,190,245,0.4);
+      .faq-row:last-child {
+        border-bottom: 1px solid var(--line);
       }
 
-      .faq summary {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 18px 4px;
-        cursor: pointer;
-        font-size: 0.98rem;
-        font-weight: 600;
-        list-style: none;
-      }
-
-      .faq summary::-webkit-details-marker {
-        display: none;
-      }
-
-      .faq summary i {
-        flex: none;
-        width: 22px;
-        height: 22px;
-        display: grid;
-        place-items: center;
-        border-radius: 50%;
-        border: 1px solid var(--line-2);
-        color: var(--muted);
-        font-style: normal;
-        font-size: 1rem;
-        line-height: 1;
-        transition: transform 0.3s var(--ease-out), color 0.2s ease;
-      }
-
-      .faq details[open] summary i {
-        transform: rotate(45deg);
-        color: var(--accent);
-      }
-
-      .faq .answer {
-        padding: 0 4px 20px;
+      .faq-row dt {
         font-size: 0.92rem;
-        color: var(--muted);
-        max-width: 68ch;
+        font-weight: 620;
+        letter-spacing: -0.01em;
       }
 
-      /* ============================================================ animaciones */
-      @keyframes fadeUp {
-        from {
-          opacity: 0;
-          transform: translateY(18px);
-        }
+      .faq-row dd {
+        font-size: 0.9rem;
+        color: var(--ink-2);
+        max-width: 62ch;
+      }
+
+      /* ============================================================== animación */
+      .js .fx {
+        opacity: 0;
+        transform: translateY(14px);
+        transition:
+          opacity 0.42s var(--ease),
+          transform 0.42s var(--ease);
+      }
+
+      .js .fx.in {
+        opacity: 1;
+        transform: none;
+      }
+
+      .js .product {
+        transform: translateY(22px);
+        opacity: 0;
+        animation: product-in 1.1s var(--ease) 0.15s forwards;
+      }
+
+      /* Las filas de la app entran en cascada, de arriba abajo. */
+      .js .app-row {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      .js.is-ready .app-row {
+        animation: row-in 0.5s var(--ease) forwards;
+      }
+
+      .js.is-ready .app-row:nth-child(1) {
+        animation-delay: 0.5s;
+      }
+      .js.is-ready .app-row:nth-child(2) {
+        animation-delay: 0.58s;
+      }
+      .js.is-ready .app-row:nth-child(3) {
+        animation-delay: 0.66s;
+      }
+      .js.is-ready .app-row:nth-child(4) {
+        animation-delay: 0.74s;
+      }
+
+      @keyframes row-in {
         to {
           opacity: 1;
           transform: none;
         }
       }
 
-      /* La entrada del héroe la hace el CSS: no depende del observador y
-         termina siempre (nada queda a medio aparecer). */
-      .hero .reveal {
-        animation: fadeUp 0.8s var(--ease-out) both;
-        animation-delay: var(--delay, 0ms);
-      }
-
-      /* El estado oculto solo existe si el JS está activo: así nunca queda
-         contenido invisible por un fallo de carga. La animación del héroe
-         gana a esta regla y no depende del observador. */
-      .js .reveal {
+      /* Los checks de seguridad se dibujan en secuencia. */
+      .js .checks li {
         opacity: 0;
-        transform: translateY(22px);
-        transition:
-          opacity 0.28s var(--ease-out),
-          transform 0.28s var(--ease-out);
-        transition-delay: var(--delay, 0ms);
+        transform: translateY(8px);
       }
 
-      .js .reveal[data-anim="left"] {
-        transform: translateX(-18px);
-      }
-
-      .js .reveal[data-anim="scale"] {
-        transform: translateY(14px) scale(0.985);
-      }
-
-      .js .reveal.in {
+      .js .checks li.in {
         opacity: 1;
         transform: none;
+        transition:
+          opacity 0.3s var(--ease),
+          transform 0.3s var(--ease);
+        transition-delay: var(--stagger, 0ms);
       }
 
-      .rise {
-        display: block;
-        overflow: hidden;
-      }
-
-      .rise > span {
-        display: block;
-        transform: translateY(108%);
-        animation: riseIn 1s var(--ease-out) forwards;
-        animation-delay: var(--delay, 0ms);
-      }
-
-      @keyframes riseIn {
-        to {
-          transform: none;
-        }
-      }
-
-      .hero .stage {
-        opacity: 0;
-        transform: translateY(18px) scale(0.985);
-        animation: stageIn 1.4s var(--ease-out) 0.25s forwards;
-      }
-
-      @keyframes stageIn {
+      @keyframes product-in {
         to {
           opacity: 1;
           transform: none;
@@ -1153,78 +1075,58 @@
       }
 
       /* ============================================================ responsive */
-      @media (max-width: 1080px) {
-        .security {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-
-      @media (max-width: 932px) {
-        .feature-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .feature:last-child {
+      @media (max-width: 960px) {
+        .hero h1,
+        .hero-lead,
+        .hero-cta,
+        .hero-note {
           grid-column: 1 / -1;
         }
+        .spec-sheet {
+          grid-column: 1 / -1;
+          margin-top: 30px;
+        }
+        .statement h2,
+        .statement .lead {
+          grid-column: 1 / -1;
+        }
+        .statement .lead {
+          margin-top: 18px;
+        }
+        .app {
+          grid-template-columns: 176px minmax(0, 1fr);
+        }
       }
 
-      @media (max-width: 860px) {
-        .site-nav {
-          display: none;
+      @media (max-width: 760px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
         }
-        .header-actions {
-          margin-left: auto;
+        .app-side {
+          display: none;
         }
         .steps {
           grid-template-columns: minmax(0, 1fr);
-          gap: 26px;
+          gap: 20px;
         }
-        .steps-line {
-          top: 0;
-          bottom: 0;
-          left: 32px;
-          right: auto;
-          width: 2px;
-          height: auto;
+        .spec-row {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 6px;
+          padding: 18px 0;
         }
-        .steps-line svg {
-          width: 2px;
-          height: 100%;
+        .faq-row {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 8px;
         }
-        .step {
-          display: grid;
-          grid-template-columns: 66px minmax(0, 1fr);
-          gap: 6px 18px;
-          align-items: start;
-          text-align: left;
-        }
-        .checks-grid {
+        .checks {
           grid-template-columns: minmax(0, 1fr);
         }
-        .step-num {
-          grid-row: span 2;
-        }
-        .step h3 {
-          margin-top: 0;
-        }
-        .hero-copy {
-          max-width: 100%;
-        }
-        h1 {
-          max-width: 22ch;
-        }
-        .stage {
-          height: clamp(300px, 78vw, 380px);
+        .checks li:nth-child(3) {
+          border-bottom: 0;
         }
       }
 
-      @media (max-width: 620px) {
-        body {
-          font-size: 16px;
-        }
-        .hero {
-          padding-top: 34px;
-        }
+      @media (max-width: 560px) {
         .hero-cta {
           flex-direction: column;
           align-items: stretch;
@@ -1232,67 +1134,45 @@
         .hero-cta .btn {
           width: 100%;
         }
-        .stage {
-          overflow: hidden;
+        .spec-sheet {
+          grid-template-columns: minmax(0, 1fr);
+          margin-top: 26px;
         }
-        .stage svg.scene {
-          transform: scale(1.72);
-          transform-origin: 50% 48%;
+        .spec-sheet div {
+          flex-direction: row;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 14px;
+          padding: 9px 0;
+          border-left: 0;
+          border-top: 1px solid var(--line);
         }
-        /* En móvil el panel se lee como objeto: fuera los textos diminutos y
-           los aparatos que no caben, dentro el panel y el teléfono. */
-        .stage .device-tv,
-        .stage .device-laptop,
-        .stage .device-phone,
-        .stage .p-tv,
-        .stage .p-laptop,
-        .stage .paths,
-        .stage .micro-text,
-        .stage .view-sub,
-        .stage .crumb,
-        .stage .row-meta,
-        .stage .side-link,
-        .stage .side-label,
-        .stage .side-badge,
-        .stage .share-copy {
+        .spec-sheet div:first-child {
+          border-top: 0;
+        }
+        .app-search {
           display: none;
         }
-
+        .app-upload {
+          margin-left: auto;
+        }
         .install-line {
           flex-direction: column;
         }
         .copy-btn {
-          height: 42px;
+          height: 38px;
           justify-content: center;
         }
         .install-code {
-          font-size: 0.72rem;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
           align-items: flex-start;
         }
-        .step {
-          grid-template-columns: 54px minmax(0, 1fr);
-          align-items: start;
-          text-align: left;
-        }
-        .step-num {
-          width: 54px;
-          height: 54px;
-          border-radius: 16px;
-        }
-        .steps-line {
-          left: 26px;
-        }
-        .checks-grid li {
-          font-size: 0.88rem;
-        }
-        .checks-grid {
-          grid-template-columns: minmax(0, 1fr);
+        .app-row {
+          grid-template-columns: 16px minmax(0, 1fr) 72px;
         }
       }
 
-      /* Movimiento reducido: nada se mueve, todo se ve. */
       @media (prefers-reduced-motion: reduce) {
         html {
           scroll-behavior: auto;
@@ -1303,15 +1183,15 @@
           animation: none !important;
           transition: none !important;
         }
-        .reveal,
-        .hero .stage {
+        .js .fx,
+        .js .product {
           opacity: 1 !important;
           transform: none !important;
         }
-        .rise > span {
+        .hero h1 span > span {
           transform: none !important;
         }
-        .bar-fill {
+        .app-bar span:first-child::after {
           transform: scaleX(1) !important;
         }
       }
@@ -1326,496 +1206,289 @@
           </span>
           MyCloud
         </a>
+        <div class="header-actions"></div>
       </div>
     </header>
 
     <main>
       <!-- ================================================================ héroe -->
       <section class="hero" aria-labelledby="hero-title">
-        <div class="wrap">
-          <div class="hero-copy">
-            <h1 id="hero-title">
-              <span class="rise" style="--delay: 40ms"><span>Tu nube privada,</span></span>
-              <span class="rise" style="--delay: 60ms"><span>en <em>tu ordenador</em>.</span></span>
-            </h1>
-            <p class="hero-lead reveal" style="--delay: 340ms">
-              MyCloud convierte tu PC en un panel de archivos con usuarios, enlaces con
-              contraseña y tu propio dominio. Se instala en tu equipo: aquí solo descargas.
-            </p>
-            <div class="hero-cta reveal" style="--delay: 440ms">
-              <a
-                class="btn btn-primary"
-                id="instalar"
-                href="https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe"
-                rel="noopener"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.7 11 4.7v6.6H4V5.7Zm8-1.1 8-1.2v7.3h-8V4.6ZM4 12.7h7v6.6l-7-1v-5.6Zm8 0h8v7.3l-8-1.2v-6.1Z" fill="currentColor" /></svg>
-                Instalar en Windows
-                <span aria-hidden="true" style="font-family: var(--mono); font-size: 0.74rem; opacity: 0.55">.exe</span>
-              </a>
-              <a
-                class="btn btn-ghost"
-                href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz"
-                rel="noopener"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 20 7.3v9.4L12 20.6 4 16.7V7.3l8-3.9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M4 7.3 12 11l8-3.7M12 11v9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
-                Linux y macOS
-              </a>
+        <div class="wrap grid">
+          <h1 id="hero-title">
+            <span><span style="--d: 60ms">Tu nube privada,</span></span>
+            <span><span style="--d: 180ms">en <em>tu ordenador</em>.</span></span>
+          </h1>
+
+          <p class="hero-lead">
+            MyCloud convierte tu PC en un panel de archivos con usuarios y roles, enlaces con
+            contraseña y tu propio dominio. Se instala en tu equipo: esta página solo reparte el
+            programa.
+          </p>
+
+          <div class="hero-cta">
+            <a
+              class="btn btn-primary btn-lg"
+              href="https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe"
+              rel="noopener"
+            >
+              Descargar para Windows
+            </a>
+            <a
+              class="btn btn-lg"
+              href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-linux.tar.gz"
+              rel="noopener"
+            >
+              Descargar para Linux y macOS
+            </a>
+          </div>
+
+          <p class="hero-note">
+            El instalador de Windows lleva Node y Cloudflare dentro.<br />
+            Linux y macOS necesitan <a href="https://nodejs.org" rel="noopener">Node 20+</a> · también hay
+            <a href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip" rel="noopener">versión portable .zip</a>
+          </p>
+
+          <dl class="spec-sheet">
+            <div><dt>Sistema</dt><dd>Windows 10/11 · Linux · macOS</dd></div>
+            <div><dt>Tamaño</dt><dd>35,7 MB</dd></div>
+            <div><dt>Instalación</dt><dd>Sin permisos de admin</dd></div>
+            <div><dt>Cuenta</dt><dd>No hace falta</dd></div>
+          </dl>
+
+          <!-- La app, a tamaño real -->
+          <div class="product" data-product>
+            <div class="product-bar">
+              <span class="product-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="product-url">127.0.0.1:8090</span>
             </div>
-            <p class="hero-note reveal" style="--delay: 520ms">
-              Instalador de Windows con Node y Cloudflare dentro · Linux y macOS necesitan
-              <a href="https://nodejs.org" rel="noopener">Node 20+</a> ·
-              <a href="https://github.com/profilebiome/mycloud/releases/latest/download/mycloud-windows.zip" rel="noopener">.zip portable</a>
-            </p>
-
+            <div class="app" role="img" aria-label="Panel de MyCloud con unidades, carpetas y archivos">
+              <div class="app-side">
+                <div class="app-brand"><i aria-hidden="true"></i> MyCloud</div>
+                <div class="app-nav">
+                  <span class="on">Archivos</span>
+                  <span>Compartidos</span>
+                  <span>Administración</span>
+                </div>
+                <div class="app-label">Unidades</div>
+                <div class="app-drive"><i aria-hidden="true"></i><b>Disco E:</b><em>EXT</em></div>
+                <div class="app-drive"><i aria-hidden="true" style="opacity: 0.35"></i><b>Google Drive</b></div>
+              </div>
+              <div class="app-main">
+                <div class="app-crumbs">E: / Media / Fotos</div>
+                <div class="app-title"><strong>Fotos</strong><span>28 elementos · 3,4 GB</span></div>
+                <div class="app-tools" aria-hidden="true">
+                  <span class="app-search">
+                    <svg viewBox="0 0 24 24"><path d="m20 19-4.2-4.2a6.4 6.4 0 1 0-1.4 1.4L18.6 20 20 19ZM4.6 10.2a5.6 5.6 0 1 1 11.2 0 5.6 5.6 0 0 1-11.2 0Z" fill="currentColor" /></svg>
+                    Buscar en esta carpeta
+                  </span>
+                  <span class="app-upload">
+                    <svg viewBox="0 0 24 24"><path d="M11 16h2V9.8l2.6 2.6 1.4-1.4L12 6l-5 5 1.4 1.4L11 9.8V16ZM5 18h14v2H5v-2Z" fill="currentColor" /></svg>
+                    Subir archivos
+                  </span>
+                </div>
+                <div class="app-table">
+                  <div class="app-row">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 6.6A2 2 0 0 1 5.4 4.6h3.4l1.8 2.2h7.9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5.4a2 2 0 0 1-2-2V6.6Z" fill="currentColor" /></svg>
+                    <span>Viajes 2026</span><span class="sz">Carpeta</span>
+                  </div>
+                  <div class="app-row">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 6.6A2 2 0 0 1 5.4 4.6h3.4l1.8 2.2h7.9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5.4a2 2 0 0 1-2-2V6.6Z" fill="currentColor" /></svg>
+                    <span>Familia</span><span class="sz">Carpeta</span>
+                  </div>
+                  <div class="app-row">
+                    <svg class="doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.4h7.6L19 8.8v11.8H6V3.4Zm7.2 1.9v3.9h3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                    <span>portada.jpg</span><span class="sz">4,8 MB</span>
+                  </div>
+                  <div class="app-row">
+                    <svg class="doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.4h7.6L19 8.8v11.8H6V3.4Zm7.2 1.9v3.9h3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                    <span>notas.md</span><span class="sz">12 KB</span>
+                  </div>
+                </div>
+                <div class="app-foot">
+                  <div class="app-bar"><span></span>2,1 TB libres de 4 TB</div>
+                  <div class="app-share"><i aria-hidden="true"></i> …/s/9f2c1e <b>Copiar</b></div>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <!-- Escenario: tu equipo en el centro, tus dispositivos alrededor -->
-          <div class="stage" aria-hidden="true" data-stage>
-            <div class="stage-glow"></div>
-            <svg class="scene" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid meet">
-              <defs>
-                <linearGradient id="barGrad" x1="0" x2="1">
-                  <stop offset="0" stop-color="#1fa3e8" />
-                  <stop offset="1" stop-color="#7fd3ff" />
-                </linearGradient>
-                <linearGradient id="panelEdge" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#ffffff" stop-opacity="0.26" />
-                  <stop offset="1" stop-color="#ffffff" stop-opacity="0.03" />
-                </linearGradient>
-                <linearGradient id="screenGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#1fa3e8" stop-opacity="0.2" />
-                  <stop offset="1" stop-color="#7fd3ff" stop-opacity="0.06" />
-                </linearGradient>
-                <radialGradient id="panelLight" cx="0.5" cy="0" r="0.9">
-                  <stop offset="0" stop-color="#1fa3e8" stop-opacity="0.22" />
-                  <stop offset="1" stop-color="#1fa3e8" stop-opacity="0" />
-                </radialGradient>
-              </defs>
-
-              <!-- cables invisibles: de tu equipo a tus dispositivos -->
-              <g class="paths" data-depth="0.35">
-                <path class="p-phone" d="M349 180C320 174 304 172 288 172" />
-                <path class="p-tv" d="M851 142c34-6 60-8 89-10" />
-                <path class="p-laptop" d="M430 356c-44-14-70-20-96-16" />
-                
-                <circle class="packet" r="2.8">
-                  <animateMotion dur="7s" repeatCount="indefinite" path="M349 180C320 174 304 172 288 172" />
-                </circle>
-                <circle class="packet" r="2.6">
-                  <animateMotion dur="9s" repeatCount="indefinite" path="M851 142c34-6 60-8 89-10" />
-                </circle>
-                <circle class="packet" r="2.4">
-                  <animateMotion dur="8s" repeatCount="indefinite" path="M430 356c-44-14-70-20-96-16" />
-                </circle>
-              </g>
-
-              <!-- móvil (izquierda) -->
-              <g class="device device-phone" data-depth="0.85">
-                <g transform="translate(206 96)">
-                  <g class="float-a">
-                    <rect x="0" y="0" width="82" height="156" rx="18" class="device-body" />
-                    <rect x="7" y="9" width="68" height="138" rx="13" class="device-screen" />
-                    <rect x="16" y="22" width="38" height="5.5" rx="2.75" fill="rgba(255,255,255,0.28)" />
-                    <rect x="16" y="36" width="50" height="5.5" rx="2.75" fill="rgba(255,255,255,0.14)" />
-                    <rect x="16" y="50" width="30" height="5.5" rx="2.75" fill="rgba(255,255,255,0.1)" />
-                    <rect x="16" y="68" width="50" height="30" rx="7" fill="rgba(127,211,255,0.22)" stroke="rgba(127,211,255,0.42)" stroke-width="0.9" />
-                    <circle cx="28" cy="83" r="4" fill="rgba(127,211,255,0.75)" />
-                    <rect x="36" y="80" width="22" height="5" rx="2.5" fill="rgba(214,242,255,0.65)" />
-                    <rect x="16" y="106" width="50" height="5.5" rx="2.75" fill="rgba(255,255,255,0.12)" />
-                    <rect x="16" y="120" width="38" height="5.5" rx="2.75" fill="rgba(255,255,255,0.09)" />
-                    <rect x="33" y="152" width="16" height="2.4" rx="1.2" fill="rgba(255,255,255,0.24)" />
-                  </g>
-                </g>
-              </g>
-
-              <!-- televisor (derecha) -->
-              <g class="device device-tv" data-depth="1.05">
-                <g transform="translate(940 96)">
-                  <g class="float-b">
-                    <rect x="0" y="0" width="150" height="94" rx="9" class="device-body" />
-                    <rect x="7" y="7" width="136" height="80" rx="5" fill="url(#screenGrad)" stroke="rgba(255,255,255,0.08)" stroke-width="0.8" />
-                    <rect x="20" y="20" width="54" height="7" rx="3.5" fill="rgba(255,255,255,0.26)" />
-                    <rect x="20" y="36" width="84" height="7" rx="3.5" fill="rgba(255,255,255,0.14)" />
-                    <rect x="20" y="52" width="40" height="7" rx="3.5" fill="rgba(255,255,255,0.1)" />
-                    <rect x="20" y="66" width="64" height="12" rx="6" fill="rgba(31,163,232,0.22)" stroke="rgba(122,190,245,0.4)" stroke-width="0.8" />
-                    <path d="M66 94h18l5 12H61l5-12Z" class="device-body" />
-                  </g>
-                </g>
-              </g>
-
-              <!-- portátil (abajo a la izquierda) -->
-              <g class="device device-laptop" data-depth="1.15">
-                <g transform="translate(188 288)">
-                  <g class="float-c">
-                    <rect x="0" y="0" width="128" height="80" rx="7" class="device-body" />
-                    <rect x="7" y="7" width="114" height="66" rx="4" class="device-screen" />
-                    <rect x="16" y="17" width="38" height="5" rx="2.5" fill="rgba(255,255,255,0.22)" />
-                    <rect x="16" y="29" width="72" height="5" rx="2.5" fill="rgba(255,255,255,0.12)" />
-                    <rect x="16" y="41" width="50" height="5" rx="2.5" fill="rgba(255,255,255,0.09)" />
-                    <rect x="16" y="55" width="30" height="10" rx="5" fill="rgba(127,211,255,0.2)" stroke="rgba(127,211,255,0.36)" stroke-width="0.8" />
-                    <path d="M-12 80h152l7 9H-19l7-9Z" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
-                  </g>
-                </g>
-              </g>
-
-              <!-- el panel de MyCloud (protagonista) -->
-              <g data-depth="1.55">
-                <ellipse cx="600" cy="196" rx="300" ry="150" fill="url(#panelLight)" opacity="0.55" />
-                <ellipse class="panel-shadow" cx="600" cy="356" rx="222" ry="16" />
-                <g transform="translate(600 210) scale(1.26) translate(-600 -200)">
-                  <g transform="translate(404 58)">
-                  <rect x="0" y="0" width="392" height="284" rx="16" fill="url(#panelEdge)" opacity="0.55" />
-                  <rect x="1.3" y="1.3" width="389.4" height="281.4" rx="15" fill="#0f1723" />
-                  <path d="M16 1.3h360a14.7 14.7 0 0 1 14.7 14.7v18H1.3V16A14.7 14.7 0 0 1 16 1.3Z" fill="rgba(170,208,250,0.08)" />
-                  <circle cx="20" cy="18" r="3.2" fill="rgba(178,214,250,0.5)" />
-                  <circle cx="31" cy="18" r="3.2" fill="rgba(178,214,250,0.36)" />
-                  <circle cx="42" cy="18" r="3.2" fill="rgba(178,214,250,0.24)" />
-                  <g>
-                    <rect x="146" y="11" width="100" height="14" rx="7" fill="rgba(160,200,245,0.1)" />
-                    <text x="196" y="21" text-anchor="middle" class="micro-text">127.0.0.1:8090</text>
-                  </g>
-
-                  <!-- barra lateral -->
-                  <rect x="1.3" y="35" width="104" height="247" fill="rgba(150,195,240,0.045)" />
-                  <text x="14" y="54" class="side-brand">MyCloud</text>
-                  <g class="side-item on">
-                    <rect x="8" y="63" width="90" height="20" rx="6" />
-                    <text x="20" y="77">Archivos</text>
-                  </g>
-                  <text x="20" y="99" class="side-link">Compartidos</text>
-                  <text x="20" y="118" class="side-link">Administración</text>
-                  <text x="14" y="145" class="side-label">Unidades</text>
-                  <g>
-                    <rect x="10" y="153" width="86" height="20" rx="6" fill="rgba(31,163,232,0.14)" stroke="rgba(122,190,245,0.4)" stroke-width="0.8" />
-                    <circle cx="20" cy="163" r="3.4" fill="rgba(122,190,245,0.9)" />
-                    <text x="28" y="167" class="side-drive">Disco E:</text>
-                    <text x="78" y="167" class="side-badge">EXT</text>
-                  </g>
-                  <g>
-                    <rect x="10" y="177" width="86" height="20" rx="6" fill="rgba(160,200,245,0.055)" />
-                    <circle cx="20" cy="187" r="3.4" fill="rgba(255,255,255,0.35)" />
-                    <text x="28" y="191" class="side-drive">Google Drive</text>
-                  </g>
-
-                  <!-- migas y título -->
-                  <text x="118" y="56" class="crumb">E: / Media / <tspan class="crumb-now">Fotos</tspan></text>
-                  <text x="118" y="76" class="view-title">Fotos</text>
-                  <text x="158" y="76" class="view-sub">28 elementos · 3,4 GB</text>
-
-                  <!-- filas -->
-                  <g class="file-row">
-                    <rect x="118" y="88" width="256" height="24" rx="7" fill="rgba(160,200,245,0.1)" />
-                    <rect x="126" y="94" width="12" height="12" rx="3" fill="rgba(122,190,245,0.55)" />
-                    <text x="146" y="104">Viajes 2026</text>
-                    <text x="344" y="104" class="row-meta">Carpeta</text>
-                  </g>
-                  <g class="file-row">
-                    <rect x="118" y="116" width="256" height="24" rx="7" fill="rgba(160,200,245,0.055)" />
-                    <rect x="126" y="122" width="12" height="12" rx="3" fill="rgba(122,190,245,0.4)" />
-                    <text x="146" y="132">Familia</text>
-                    <text x="344" y="132" class="row-meta">Carpeta</text>
-                  </g>
-                  <g class="file-row">
-                    <rect x="118" y="144" width="256" height="24" rx="7" fill="rgba(160,200,245,0.055)" />
-                    <rect x="126" y="150" width="12" height="12" rx="3" fill="rgba(127,211,255,0.45)" />
-                    <text x="146" y="160">portada.jpg</text>
-                    <text x="344" y="160" class="row-meta">4,8 MB</text>
-                  </g>
-                  <g class="file-row">
-                    <rect x="118" y="172" width="256" height="24" rx="7" fill="rgba(160,200,245,0.055)" />
-                    <rect x="126" y="178" width="12" height="12" rx="3" fill="rgba(255,255,255,0.22)" />
-                    <text x="146" y="188">notas.md</text>
-                    <text x="344" y="188" class="row-meta">12 KB</text>
-                  </g>
-
-                  <!-- almacenamiento -->
-                  <rect x="118" y="210" width="180" height="6" rx="3" fill="rgba(255,255,255,0.1)" />
-                  <rect x="118" y="210" width="180" height="6" rx="3" class="bar-fill" />
-                  <text x="306" y="216" class="row-meta">2,1 TB libres</text>
-
-                  <!-- enlace compartido -->
-                  <g>
-                    <rect x="118" y="230" width="256" height="30" rx="9" fill="rgba(31,163,232,0.1)" stroke="rgba(122,190,245,0.34)" stroke-width="0.9" />
-                    <circle cx="134" cy="245" r="5" fill="rgba(127,211,255,0.6)" />
-                    <text x="146" y="249" class="share-url">…/s/9f2c1e</text>
-                    <rect x="300" y="237" width="62" height="16" rx="6" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.18)" stroke-width="0.8" />
-                    <text x="331" y="248" text-anchor="middle" class="share-copy">Copiar</text>
-                  </g>
-                    <rect x="1.3" y="35.6" width="389.4" height="247" rx="0" fill="url(#panelLight)" opacity="0.5" />
-                  </g>
-                </g>
-              </g>
-
-              <!-- dominio -->
-              <g data-depth="1.25">
-                <g transform="translate(478 0)">
-                  <g class="float-c">
-                    <rect x="0" y="0" width="244" height="30" rx="15" class="domain-pill" />
-                    <circle cx="18" cy="15" r="4.2" fill="rgba(127,211,255,0.9)" />
-                    <text x="30" y="19" class="domain-text">tu-dominio.com</text>
-                    <path d="M222 11.4v3a2.7 2.7 0 0 1-2.7 2.7h-5.4a2.7 2.7 0 0 1-2.7-2.7v-3M216.6 11.4v-2.2a2.4 2.4 0 0 1 4.8 0v2.2" fill="none" stroke="rgba(127,211,255,0.8)" stroke-width="1.15" stroke-linecap="round" />
-                  </g>
-                </g>
-              </g>
-            </svg>
-          </div>
-
-            <p class="hero-meta hero-meta--foot reveal" style="--delay: 120ms">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Sin permisos de administrador</span>
-              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Sin cuenta y sin nube</span>
-              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg> Abre el panel al instalar</span>
-            </p>
         </div>
       </section>
 
-      <!-- ============================================================ funciones -->
-      <section class="block" id="funciones" aria-labelledby="funciones-title">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <p class="kicker">Lo que tienes dentro</p>
-            <h2 id="funciones-title">Tus discos, tus reglas, tu ritmo.</h2>
-            <p class="section-lead">
-              Nada se sube a ningún sitio: MyCloud trabaja directamente sobre las unidades de tu
-              equipo y guarda solo lo necesario para saber quién eres y qué compartiste.
-            </p>
-          </div>
+      <!-- ========================================================= declaración -->
+      <section class="block statement" aria-labelledby="statement-title">
+        <div class="wrap grid">
+          <p class="eyebrow fx" style="grid-column: 1 / -1">Qué es</p>
+          <h2 id="statement-title" class="fx">
+            Una nube que no es de nadie más: está en tu equipo y la administras tú.
+          </h2>
+          <p class="lead fx">
+            Sin cuotas, sin cuentas ajenas y sin subir tus archivos a ningún sitio. MyCloud abre
+            una ventana a tus propios discos y decide quién entra, qué ve y durante cuánto tiempo.
+          </p>
+        </div>
+      </section>
 
-          <div class="feature-grid">
-            <article class="feature reveal" data-anim="scale" style="--delay: 0ms">
-              <span class="feature-art" aria-hidden="true">
-                <svg viewBox="0 0 360 108">
-                  <rect x="0" y="16" width="150" height="76" rx="12" class="art-fill" stroke="rgba(122,190,245,0.45)" stroke-width="1.2" />
-                  <text x="16" y="36" class="art-label">UNIDADES</text>
-                  <g>
-                    <rect x="12" y="44" width="90" height="18" rx="6" fill="rgba(31,163,232,0.2)" stroke="rgba(122,190,245,0.45)" stroke-width="0.9" />
-                    <circle cx="22" cy="53" r="3" fill="rgba(122,190,245,0.95)" />
-                    <text x="30" y="56.5" class="art-text">Disco E:</text>
-                  </g>
-                  <g>
-                    <rect x="12" y="66" width="90" height="18" rx="6" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />
-                    <circle cx="22" cy="75" r="3" fill="rgba(255,255,255,0.45)" />
-                    <text x="30" y="78.5" class="art-text">Google Drive</text>
-                  </g>
-                  <path class="art-dash" d="M150 54h34" />
-                  <circle cx="184" cy="54" r="2.6" fill="rgba(127,211,255,0.95)" />
-                  <rect x="192" y="22" width="168" height="64" rx="11" class="art-fill-2" stroke="rgba(127,211,255,0.5)" stroke-width="1.2" />
-                  <text x="206" y="42" class="art-label">MEDIA / FOTOS</text>
-                  <rect x="206" y="50" width="70" height="7" rx="3.5" fill="rgba(220,245,255,0.72)" />
-                  <rect x="206" y="62" width="104" height="7" rx="3.5" fill="rgba(220,245,255,0.4)" />
-                  <rect x="206" y="74" width="52" height="7" rx="3.5" fill="rgba(220,245,255,0.28)" />
-                </svg>
-              </span>
+      <!-- ============================================================== qué trae -->
+      <section class="block" aria-labelledby="specs-title">
+        <div class="wrap">
+          <p class="eyebrow fx">Lo que trae</p>
+          <h2 id="specs-title" class="fx">Cuatro cosas, bien hechas.</h2>
+          <div class="specs">
+            <div class="spec-row fx">
+              <h3>Usuarios y roles</h3>
+              <p>
+                Administrador, moderador e invitado. Cuentas fijas o temporales con caducidad y
+                sesiones firmadas que se cierran solas.
+              </p>
+            </div>
+            <div class="spec-row fx">
               <h3>Discos reales</h3>
               <p>
                 Detecta las unidades del equipo y trabaja sobre ellas sin copiar nada. La unidad
-                del sistema nunca se expone.
+                donde está Windows nunca se expone.
               </p>
-            </article>
-
-            <article class="feature reveal" data-anim="scale" style="--delay: 60ms">
-              <span class="feature-art" aria-hidden="true">
-                <svg viewBox="0 0 360 108">
-                  <rect x="0" y="26" width="214" height="44" rx="11" class="art-fill" stroke="rgba(122,190,245,0.5)" stroke-width="1.2" />
-                  <circle cx="22" cy="48" r="7" fill="rgba(127,211,255,0.65)" />
-                  <text x="38" y="52" class="art-text">Compartido</text>
-                  <g transform="translate(180 34)">
-                    <rect width="22" height="28" rx="6" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.24)" stroke-width="0.9" />
-                    <path d="M6.5 12V9.4a4.5 4.5 0 0 1 9 0V12" fill="none" stroke="rgba(214,242,255,0.8)" stroke-width="1.1" />
-                    <rect x="5" y="12" width="12" height="9" rx="2.4" fill="rgba(214,242,255,0.8)" />
-                  </g>
-                  <path class="art-dash" d="M214 48h30" />
-                  <circle cx="244" cy="48" r="2.6" fill="rgba(127,211,255,0.95)" />
-                  <rect x="252" y="24" width="108" height="48" rx="11" class="art-fill-2" stroke="rgba(127,211,255,0.5)" stroke-width="1.2" />
-                  <text x="266" y="43" class="art-label">ENLACE</text>
-                  <text x="266" y="61" class="art-mono">/s/9f2c1e</text>
-                  <path class="art-dash" d="M107 70v14" />
-                  <rect x="43" y="84" width="128" height="21" rx="10.5" class="art-fill-2" stroke="rgba(127,211,255,0.45)" stroke-width="1.1" />
-                  <text x="107" y="98" text-anchor="middle" class="art-text">caduca en 7 días</text>
-                </svg>
-              </span>
-              <h3>Enlaces que controlas</h3>
+            </div>
+            <div class="spec-row fx">
+              <h3>Enlaces con control</h3>
               <p>
-                Comparte un archivo o una carpeta con contraseña, caducidad y límite de descargas.
-                Revócalo cuando quieras.
+                Contraseña opcional, caducidad y límite de descargas. Revoca un enlace cuando
+                quieras y deja de servir al instante.
               </p>
-            </article>
-
-            <article class="feature reveal" data-anim="scale" style="--delay: 60ms">
-              <span class="feature-art" aria-hidden="true">
-                <svg viewBox="0 0 360 108">
-                  <circle cx="62" cy="54" r="38" class="art-fill" stroke="rgba(122,190,245,0.5)" stroke-width="1.2" />
-                  <ellipse cx="62" cy="54" rx="38" ry="15" fill="none" stroke="rgba(122,190,245,0.4)" stroke-width="1.1" />
-                  <path d="M62 16c11 10 11 66 0 76M62 16c-11 10-11 66 0 76" fill="none" stroke="rgba(122,190,245,0.32)" stroke-width="1.1" />
-                  <path class="art-dash" d="M100 54h34" />
-                  <circle cx="134" cy="54" r="2.6" fill="rgba(127,211,255,0.95)" />
-                  <rect x="142" y="30" width="196" height="48" rx="24" class="art-fill-2" stroke="rgba(127,211,255,0.55)" stroke-width="1.2" />
-                  <circle cx="166" cy="54" r="4.4" fill="rgba(127,211,255,0.9)" />
-                  <text x="180" y="58.5" class="art-mono">tu-dominio.com</text>
-                  <g transform="translate(300 43)">
-                    <path d="M6 11V8.6a5 5 0 0 1 10 0V11" fill="none" stroke="rgba(127,211,255,0.85)" stroke-width="1.2" />
-                    <rect y="11" width="16" height="10" rx="2.6" fill="rgba(127,211,255,0.8)" />
-                  </g>
-                </svg>
-              </span>
-              <h3>Tu dominio, si quieres</h3>
+            </div>
+            <div class="spec-row fx">
+              <h3>Tu dominio</h3>
               <p>
-                Con Cloudflare: túnel rápido sin cuenta para probar, o tu subdominio con HTTPS
-                fijo. <code>cloudflared</code> viaja dentro del instalador.
+                Túnel rápido de Cloudflare sin cuenta para probar, o tu subdominio con HTTPS fijo.
+                <code>cloudflared</code> viaja dentro del instalador.
               </p>
-            </article>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ============================================================== pasos -->
-      <section class="block" id="como" aria-labelledby="como-title">
+      <!-- ============================================================ instalación -->
+      <section class="block" id="instalar" aria-labelledby="install-title">
         <div class="wrap">
-          <div class="section-head reveal">
-            <p class="kicker">Cómo funciona</p>
-            <h2 id="como-title">Tres pasos y está en marcha.</h2>
-            <p class="section-lead">
-              En Windows el instalador lo trae todo y no pide permisos de administrador; en Linux
-              y macOS solo necesitas Node 20 o superior. Al terminar, el panel se abre solo.
-            </p>
-          </div>
+          <h2 id="install-title" class="fx">Tres pasos, sin dependencias en Windows.</h2>
 
-          <div class="steps" data-steps>
-            <div class="steps-line" aria-hidden="true">
-              <svg viewBox="0 0 1000 2" preserveAspectRatio="none"><path d="M0 1h1000" data-steps-path /></svg>
-            </div>
-
-            <article class="step reveal">
-              <span class="step-num" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M11 4h2v9l3.2-3.2 1.4 1.4L12 16.8 6.4 11.2l1.4-1.4L11 13V4ZM5 17h14v2.4H5V17Z" fill="currentColor" /></svg>
-              </span>
-              <h3>Instala</h3>
+          <div class="steps">
+            <div class="step fx">
+              <span class="step-num">01</span>
+              <h3>Descarga y ejecuta</h3>
               <p>
-                Doble clic en <code>MyCloud-Setup.exe</code>. Deja Node y Cloudflare dentro de tu
-                usuario y no abre ninguna ventana de consola.
+                <code>MyCloud-Setup.exe</code> deja el programa y su runtime en tu usuario. No pide
+                permisos de administrador ni abre ninguna consola.
               </p>
-            </article>
-
-            <article class="step reveal" style="--delay: 60ms">
-              <span class="step-num" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 3.2 20 7v6.2c0 4.1-3.2 7.5-8 8.9-4.8-1.4-8-4.8-8-8.9V7l8-3.8Zm0 4.2a3.4 3.4 0 0 0-3.4 3.4v2.4h6.8v-2.4A3.4 3.4 0 0 0 12 7.4Zm0 1.8a1.6 1.6 0 0 1 1.6 1.6v.2h-3.2v-.2A1.6 1.6 0 0 1 12 9.2Z" fill="currentColor" /></svg>
-              </span>
+            </div>
+            <div class="step fx">
+              <span class="step-num">02</span>
               <h3>Crea tu cuenta</h3>
               <p>
                 El panel se abre solo en <code>127.0.0.1:8090</code>. Eliges usuario y contraseña y
-                ya entras como administrador.
+                entras como administrador.
               </p>
-            </article>
-
-            <article class="step reveal" style="--delay: 60ms">
-              <span class="step-num" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 3.4a8.6 8.6 0 1 1 0 17.2 8.6 8.6 0 0 1 0-17.2Zm0 1.9c-1 0-2.1 1.4-2.6 3.4h5.2c-.5-2-1.6-3.4-2.6-3.4ZM8.9 10.6a11 11 0 0 0 0 2.8h2.6a14 14 0 0 1 0-2.8H8.9Zm3.5 0a14 14 0 0 1 0 2.8h1.8a14 14 0 0 1 0-2.8h-1.8Zm4.7 0a14 14 0 0 1 0 2.8h2.6a11 11 0 0 0 0-2.8h-2.6Zm-7.2 4.6h-2.3c.5 1.4 1.4 2.4 2.4 3.1-.4-.9-.7-2-.9-3.1h.8Zm7.2 0h.8c-.2 1.1-.5 2.2-.9 3.1 1-.7 1.9-1.7 2.4-3.1h-2.3Z" fill="currentColor" /></svg>
-              </span>
+            </div>
+            <div class="step fx">
+              <span class="step-num">03</span>
               <h3>Abre la puerta</h3>
               <p>
                 Desde el móvil en tu red o desde fuera con tu dominio. Los enlaces compartidos usan
                 siempre la dirección que elijas.
               </p>
-            </article>
+            </div>
           </div>
 
-          <div class="install-box reveal">
-            <div class="install-tabs" role="tablist" aria-label="Instalar desde la terminal">
+          <div class="terminal fx">
+            <div class="tabs" role="tablist" aria-label="Instalar desde la terminal">
               <span class="tab-pill" data-tab-pill aria-hidden="true"></span>
               <button class="install-tab" role="tab" aria-selected="true" aria-controls="cmd-win" id="tab-win" data-os="win">Windows</button>
               <button class="install-tab" role="tab" aria-selected="false" aria-controls="cmd-nix" id="tab-nix" data-os="nix">Linux y macOS</button>
             </div>
             <div class="install-line" id="cmd-win" role="tabpanel" aria-labelledby="tab-win">
-              <code class="install-code"><span class="prompt">&gt;</span><span class="cmd-text" data-copy="irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex">irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex</span></code>
+              <code class="install-code"><span class="prompt">&gt;</span><span class="cmd-text" data-copy="irm https://raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex">irm https://&#8203;raw.githubusercontent.com/profilebiome/mycloud/main/install.ps1 | iex</span></code>
               <button class="copy-btn" type="button" data-target="cmd-win">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.6h9.4a2 2 0 0 1 2 2v9.4h-1.8V5.6H8V3.6Zm-3.4 3h9.8a2 2 0 0 1 2 2v9.8a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2V8.6a2 2 0 0 1 2-2Zm0 1.8v10h9.8v-10H4.6Z" fill="currentColor" /></svg>
                 Copiar
               </button>
             </div>
             <div class="install-line" id="cmd-nix" role="tabpanel" aria-labelledby="tab-nix" hidden>
-              <code class="install-code"><span class="prompt">$</span><span class="cmd-text" data-copy="curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash">curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash</span></code>
+              <code class="install-code"><span class="prompt">$</span><span class="cmd-text" data-copy="curl -fsSL https://raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash">curl -fsSL https://&#8203;raw.githubusercontent.com/profilebiome/mycloud/main/install.sh | bash</span></code>
               <button class="copy-btn" type="button" data-target="cmd-nix">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.6h9.4a2 2 0 0 1 2 2v9.4h-1.8V5.6H8V3.6Zm-3.4 3h9.8a2 2 0 0 1 2 2v9.8a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2V8.6a2 2 0 0 1 2-2Zm0 1.8v10h9.8v-10H4.6Z" fill="currentColor" /></svg>
                 Copiar
               </button>
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- =========================================================== seguridad -->
-      <section class="block" id="seguridad" aria-labelledby="seguridad-title">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <p class="kicker">Seguridad</p>
-            <h2 id="seguridad-title">Pensado para exponerlo sin sustos.</h2>
-            <p class="section-lead">
-              Sin base de datos ni servicios externos: los usuarios, los enlaces y el registro
-              viven en una carpeta del propio programa, en tu equipo.
-            </p>
+          <div class="install-cta fx">
+            <a class="btn btn-primary btn-lg" href="https://github.com/profilebiome/mycloud/releases/latest/download/MyCloud-Setup.exe" rel="noopener">
+              Descargar el instalador
+            </a>
+            <span class="install-cta-note">35,7 MB · Windows 10/11 · sin permisos de administrador</span>
           </div>
-          <ul class="checks-grid">
-            <li class="reveal" data-anim="left" style="--delay: 0ms">
+
+          <div class="install-trust">
+            <p class="install-trust-title">Antes de exponerlo</p>
+          <ul class="checks">
+            <li class="fx">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg>
-              <span><b>Contraseñas con scrypt</b> y sesiones firmadas con HMAC‑SHA256.</span>
+              <span><b>Contraseñas con scrypt</b> y sesiones firmadas con HMAC-SHA256.</span>
             </li>
-            <li class="reveal" data-anim="left" style="--delay: 40ms">
+            <li class="fx">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg>
               <span><b>Permisos por rol</b>: cada cuenta alcanza solo lo que le toca.</span>
             </li>
-            <li class="reveal" data-anim="left" style="--delay: 70ms">
+            <li class="fx">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg>
               <span><b>La carpeta de datos no se sirve</b> ni desde el panel ni desde los enlaces.</span>
             </li>
-            <li class="reveal" data-anim="left" style="--delay: 60ms">
+            <li class="fx">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 16.3-3.8-3.8 1.3-1.3 2.5 2.5 6.9-6.9 1.3 1.3-8.2 8.2Z" fill="currentColor" /></svg>
-              <span><b>Rutas confinadas</b>: nadie puede salirse de lo compartido escribiendo <code>../</code> en la ruta.</span>
+              <span><b>Rutas confinadas</b>: nadie puede salirse de lo compartido escribiendo <code>../</code>.</span>
             </li>
           </ul>
+          </div>
         </div>
       </section>
 
-      <!-- ================================================================ faq -->
-      <section class="block" id="preguntas" aria-labelledby="preguntas-title">
+      <!-- ============================================================== preguntas -->
+      <section class="block" aria-labelledby="faq-title">
         <div class="wrap">
-          <div class="section-head center reveal">
-            <p class="kicker" style="justify-content: center">Antes de instalarlo</p>
-            <h2 id="preguntas-title">Lo que suele preguntarse.</h2>
-          </div>
-          <div class="faq">
-            <details class="reveal">
-              <summary>¿Necesito cuenta o pagar algo? <i aria-hidden="true">+</i></summary>
-              <p class="answer">
-                No. MyCloud se ejecuta en tu equipo y no habla con ningún servicio externo. Para
-                el túnel rápido de Cloudflare tampoco hace falta cuenta.
-              </p>
-            </details>
-            <details class="reveal" style="--delay: 60ms">
-              <summary>¿Mis archivos se suben a alguna nube? <i aria-hidden="true">+</i></summary>
-              <p class="answer">
+          <p class="eyebrow fx">Preguntas</p>
+          <h2 id="faq-title" class="fx">Lo que suele preguntarse antes de instalarlo.</h2>
+          <dl class="faq-list">
+            <div class="faq-row fx">
+              <dt>¿Necesito cuenta o pagar algo?</dt>
+              <dd>
+                No. MyCloud se ejecuta en tu equipo y no habla con ningún servicio externo. Para el
+                túnel rápido de Cloudflare tampoco hace falta cuenta.
+              </dd>
+            </div>
+            <div class="faq-row fx">
+              <dt>¿Mis archivos se suben a alguna nube?</dt>
+              <dd>
                 No. La app lee y escribe directamente en tus unidades. En <code>data/</code> solo
                 guarda usuarios, enlaces y el registro de actividad.
-              </p>
-            </details>
-            <details class="reveal" style="--delay: 80ms">
-              <summary>¿Por qué Windows me avisa al abrir el instalador? <i aria-hidden="true">+</i></summary>
-              <p class="answer">
-                Es SmartScreen: Windows lo muestra con cualquier programa descargado que aún no
-                tiene firma ni reputación. Pulsa <b>Más información → Ejecutar de todas formas</b>.
-                No pide permisos de administrador.
-              </p>
-            </details>
-            <details class="reveal" style="--delay: 60ms">
-              <summary>¿Y si mi equipo está apagado? <i aria-hidden="true">+</i></summary>
-              <p class="answer">
-                Tus archivos están en tu PC, así que el panel responde cuando el equipo está
+              </dd>
+            </div>
+            <div class="faq-row fx">
+              <dt>¿Por qué Windows me avisa al abrir el instalador?</dt>
+              <dd>
+                Es SmartScreen: lo muestra con cualquier programa descargado que aún no tiene firma
+                ni reputación. Pulsa <b>Más información → Ejecutar de todas formas</b>; no pide
+                permisos de administrador.
+              </dd>
+            </div>
+            <div class="faq-row fx">
+              <dt>¿Y si mi equipo está apagado?</dt>
+              <dd>
+                Tus archivos viven en tu PC, así que el panel responde cuando el equipo está
                 encendido y con el túnel activo. Es el precio de no tener una nube de nadie más.
-              </p>
-            </details>
-          </div>
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
-
     </main>
 
     <script src="/js/instalar.js"></script>
